@@ -12,6 +12,7 @@ final class ManHinhCaiDat: UIViewController {
     private let nganGioThongBao = UIStackView()
     private let nganGioThongBaoThucDon = UIStackView()
     private let nganGioThongBaoLenhSX = UIStackView()
+    private let nganGioThongBaoSuKienNam = UIStackView()
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -375,6 +376,25 @@ final class ManHinhCaiDat: UIViewController {
         })
         nganGioThongBaoLenhSX.isHidden = !banNhap.batThongBaoLenhSX
         nganChuKy.addArrangedSubview(nganGioThongBaoLenhSX)
+
+        // 4D. Thông báo Ngày giỗ & Sự kiện trong năm (đầu tháng & trước 2 ngày)
+        nganChuKy.addArrangedSubview(taoVachNgan())
+        nganChuKy.addArrangedSubview(taoHangCongTac(ten: "Bật báo Ngày giỗ & Sự kiện 🕯️", dangBat: banNhap.batThongBaoSuKienNam) { [weak self] bat in
+            self?.banNhap.batThongBaoSuKienNam = bat
+            self?.nganGioThongBaoSuKienNam.isHidden = !bat
+        })
+
+        nganGioThongBaoSuKienNam.axis = .vertical
+        nganGioThongBaoSuKienNam.spacing = 6
+        nganGioThongBaoSuKienNam.arrangedSubviews.forEach {
+            nganGioThongBaoSuKienNam.removeArrangedSubview($0)
+            $0.removeFromSuperview()
+        }
+        nganGioThongBaoSuKienNam.addArrangedSubview(taoHangGioNhac("Giờ báo (đầu tháng & trước 2 ngày)", gio: banNhap.gioThongBaoSuKienNam) { [weak self] d in
+            self?.banNhap.gioThongBaoSuKienNam = d
+        })
+        nganGioThongBaoSuKienNam.isHidden = !banNhap.batThongBaoSuKienNam
+        nganChuKy.addArrangedSubview(nganGioThongBaoSuKienNam)
 
         nganChinh.addArrangedSubview(theChuKy)
 

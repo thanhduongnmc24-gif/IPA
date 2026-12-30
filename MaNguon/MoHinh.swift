@@ -754,6 +754,454 @@ Tổ Vận hành thực hiện TBM đầu ca \(kip) ngày \(chuoiNgay)
     }
 }
 
+// MARK: - 2C. Mô hình Ngày Giỗ, Sự Kiện Trong Năm & Chuyển Đổi Âm Dương Lịch Việt Nam (UTC+7)
+
+struct NgayAmLich: Hashable {
+    let ngay: Int
+    let thang: Int
+    let nam: Int
+    let laThangNhuan: Bool
+
+    var chuoiNgan: String {
+        let nhuan = laThangNhuan ? " (nhuận)" : ""
+        return String(format: "%02d/%02d%@", ngay, thang, nhuan)
+    }
+
+    var chuoiDayDu: String {
+        let nhuan = laThangNhuan ? " nhuận" : ""
+        return String(format: "%02d/%02d%@/%d ÂL", ngay, thang, nhuan, nam)
+    }
+}
+
+enum LichAmVietNam {
+    private static let pi = Double.pi
+
+    private static let thienCan = ["Canh", "Tân", "Nhâm", "Quý", "Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ"]
+    private static let diaChi = ["Thân", "Dậu", "Tuất", "Hợi", "Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi"]
+
+    static func tenCanChiNam(_ namAm: Int) -> String {
+        let iCan = ((namAm % 10) + 10) % 10
+        let iChi = ((namAm % 12) + 12) % 12
+        return "\(thienCan[iCan]) \(diaChi[iChi])"
+    }
+
+    private static func jdFromDate(dd: Int, mm: Int, yy: Int) -> Int {
+        let a = (14 - mm) / 12
+        let y = yy + 4800 - a
+        let m = mm + 12 * a - 3
+        var jd = dd + (153 * m + 2) / 5 + 365 * y + y / 4 - y / 100 + y / 400 - 32045
+        if jd < 2299161 {
+            jd = dd + (153 * m + 2) / 5 + 365 * y + y / 4 - 32083
+        }
+        return jd
+    }
+
+    private static func jdToDate(_ jd: Int) -> (ngay: Int, thang: Int, nam: Int) {
+        let b: Int
+        let c: Int
+        if jd > 2299160 {
+            let a = jd + 32044
+            b = (4 * a + 3) / 146097
+            c = a - (b * 146097) / 4
+        } else {
+            b = 0
+            c = jd + 32082
+        }
+        let d = (4 * c + 3) / 1461
+        let e = c - (1461 * d) / 4
+        let m = (5 * e + 2) / 153
+        let day = e - (153 * m + 2) / 5 + 1
+        let month = m + 3 - 12 * (m / 10)
+        let year = b * 100 + d - 4800 + m / 10
+        return (day, month, year)
+    }
+
+    private static func newMoon(_ k: Int) -> Double {
+        let kf = Double(k)
+        let T = kf / 1236.85
+        let T2 = T * T
+        let T3 = T2 * T
+        let dr = pi / 180.0
+        var jd1 = 2415020.75933 + 29.53058868 * kf + 0.0001178 * T2 - 0.000000155 * T3
+        jd1 += 0.00033 * sin((166.56 + 132.87 * T - 0.009173 * T2) * dr)
+        let M = 359.2242 + 29.10535608 * kf - 0.0000333 * T2 - 0.00000347 * T3
+        let Mpr = 306.0253 + 385.81691806 * kf + 0.0107306 * T2 + 0.00001236 * T3
+        let F = 21.2964 + 390.67050646 * kf - 0.0016528 * T2 - 0.00000239 * T3
+        var C1 = (0.1734 - 0.000393 * T) * sin(M * dr) + 0.0021 * sin(2 * dr * M)
+        C1 = C1 - 0.4068 * sin(Mpr * dr) + 0.0161 * sin(dr * 2 * Mpr)
+        C1 = C1 - 0.0004 * sin(dr * 3 * Mpr)
+        C1 = C1 + 0.0104 * sin(dr * 2 * F) - 0.0051 * sin(dr * (M + Mpr))
+        C1 = C1 - 0.0074 * sin(dr * (M - Mpr)) + 0.0004 * sin(dr * (2 * F + M))
+        C1 = C1 - 0.0004 * sin(dr * (2 * F - M)) - 0.0006 * sin(dr * (2 * F + Mpr))
+        C1 = C1 + 0.0010 * sin(dr * (2 * F - Mpr)) + 0.0005 * sin(dr * (2 * Mpr + M))
+        let deltat: Double
+        if T < -11 {
+            deltat = 0.001 + 0.000839 * T + 0.0002261 * T2 - 0.00000845 * T3 - 0.000000081 * T * T3
+        } else {
+            deltat = -0.000278 + 0.000265 * T + 0.000262 * T2
+        }
+        return jd1 + C1 - deltat
+    }
+
+    private static func sunLongitude(_ jdn: Double) -> Double {
+        let T = (jdn - 2451545.0) / 36525.0
+        let T2 = T * T
+        let dr = pi / 180.0
+        let M = 357.52910 + 35999.05030 * T - 0.0001559 * T2 - 0.00000048 * T * T2
+        let L0 = 280.46645 + 36000.76983 * T + 0.0003032 * T2
+        var DL = (1.914600 - 0.004817 * T - 0.000014 * T2) * sin(dr * M)
+        DL = DL + (0.019993 - 0.000101 * T) * sin(dr * 2 * M) + 0.000290 * sin(dr * 3 * M)
+        var L = (L0 + DL) * dr
+        L = L - pi * 2 * floor(L / (pi * 2))
+        return L
+    }
+
+    private static func getSunLongitude(dayNumber: Int, timeZone: Double = 7.0) -> Int {
+        return Int(floor(sunLongitude(Double(dayNumber) - 0.5 - timeZone / 24.0) / pi * 6.0))
+    }
+
+    private static func getNewMoonDay(_ k: Int, timeZone: Double = 7.0) -> Int {
+        return Int(floor(newMoon(k) + 0.5 + timeZone / 24.0))
+    }
+
+    private static func getLunarMonth11(_ yy: Int, timeZone: Double = 7.0) -> Int {
+        let off = jdFromDate(dd: 31, mm: 12, yy: yy) - 2415021
+        let k = Int(floor(Double(off) / 29.530588853))
+        var nm = getNewMoonDay(k, timeZone: timeZone)
+        let sunLong = getSunLongitude(dayNumber: nm, timeZone: timeZone)
+        if sunLong >= 9 {
+            nm = getNewMoonDay(k - 1, timeZone: timeZone)
+        }
+        return nm
+    }
+
+    private static func getLeapMonthOffset(_ a11: Int, timeZone: Double = 7.0) -> Int {
+        let k = Int(floor((Double(a11) - 2415021.076998695) / 29.530588853 + 0.5))
+        var last = 0
+        var i = 1
+        var arc = getSunLongitude(dayNumber: getNewMoonDay(k + i, timeZone: timeZone), timeZone: timeZone)
+        repeat {
+            last = arc
+            i += 1
+            arc = getSunLongitude(dayNumber: getNewMoonDay(k + i, timeZone: timeZone), timeZone: timeZone)
+        } while arc != last && i < 14
+        return i - 1
+    }
+
+    static func doiDuongSangAm(ngay: Int, thang: Int, nam: Int, muiGio: Double = 7.0) -> NgayAmLich {
+        let dayNumber = jdFromDate(dd: ngay, mm: thang, yy: nam)
+        let k = Int(floor((Double(dayNumber) - 2415021.076998695) / 29.530588853))
+        var monthStart = getNewMoonDay(k + 1, timeZone: muiGio)
+        if monthStart > dayNumber {
+            monthStart = getNewMoonDay(k, timeZone: muiGio)
+        }
+        var a11 = getLunarMonth11(nam, timeZone: muiGio)
+        var b11 = a11
+        var lunarYear: Int
+        if a11 >= monthStart {
+            lunarYear = nam
+            a11 = getLunarMonth11(nam - 1, timeZone: muiGio)
+        } else {
+            lunarYear = nam + 1
+            b11 = getLunarMonth11(nam + 1, timeZone: muiGio)
+        }
+        let lunarDay = dayNumber - monthStart + 1
+        let diff = Int(floor(Double(monthStart - a11) / 29.0))
+        var lunarLeap = false
+        var lunarMonth = diff + 11
+        if b11 - a11 > 365 {
+            let leapMonthDiff = getLeapMonthOffset(a11, timeZone: muiGio)
+            if diff >= leapMonthDiff {
+                lunarMonth = diff + 10
+                if diff == leapMonthDiff {
+                    lunarLeap = true
+                }
+            }
+        }
+        if lunarMonth > 12 {
+            lunarMonth -= 12
+        }
+        if lunarMonth >= 11 && diff < 4 {
+            lunarYear -= 1
+        }
+        return NgayAmLich(ngay: lunarDay, thang: lunarMonth, nam: lunarYear, laThangNhuan: lunarLeap)
+    }
+
+    static func doiDuongSangAm(_ date: Date, muiGio: Double = 7.0) -> NgayAmLich {
+        let tp = TienIchLich.lich.dateComponents([.day, .month, .year], from: date)
+        return doiDuongSangAm(
+            ngay: tp.day ?? 1,
+            thang: tp.month ?? 1,
+            nam: tp.year ?? 2026,
+            muiGio: muiGio
+        )
+    }
+
+    static func thangNhuanCuaNam(_ namAm: Int, muiGio: Double = 7.0) -> Int? {
+        // Kiểm tra tháng nhuận rơi vào năm âm namAm (từ tháng 1..10 nằm giữa a11(namAm-1)..b11(namAm), tháng 11..12 nằm giữa a11(namAm)..b11(namAm+1))
+        let aPrev = getLunarMonth11(namAm - 1, timeZone: muiGio)
+        let bCur = getLunarMonth11(namAm, timeZone: muiGio)
+        if bCur - aPrev > 365 {
+            let leapOff = getLeapMonthOffset(aPrev, timeZone: muiGio)
+            var leapMonth = leapOff - 2
+            if leapMonth <= 0 { leapMonth += 12 }
+            if leapMonth < 11 {
+                return leapMonth
+            }
+        }
+        let bNext = getLunarMonth11(namAm + 1, timeZone: muiGio)
+        if bNext - bCur > 365 {
+            let leapOff = getLeapMonthOffset(bCur, timeZone: muiGio)
+            var leapMonth = leapOff - 2
+            if leapMonth <= 0 { leapMonth += 12 }
+            if leapMonth >= 11 {
+                return leapMonth
+            }
+        }
+        return nil
+    }
+
+    private static func thongTinThangAm(thangAm: Int, namAm: Int, laThangNhuan: Bool, muiGio: Double = 7.0) -> (monthStart: Int, soNgay: Int)? {
+        guard (1...12).contains(thangAm) else { return nil }
+        let a11: Int
+        let b11: Int
+        if thangAm < 11 {
+            a11 = getLunarMonth11(namAm - 1, timeZone: muiGio)
+            b11 = getLunarMonth11(namAm, timeZone: muiGio)
+        } else {
+            a11 = getLunarMonth11(namAm, timeZone: muiGio)
+            b11 = getLunarMonth11(namAm + 1, timeZone: muiGio)
+        }
+        let k = Int(floor(0.5 + (Double(a11) - 2415021.076998695) / 29.530588853))
+        var off = thangAm - 11
+        if off < 0 {
+            off += 12
+        }
+        if b11 - a11 > 365 {
+            let leapOff = getLeapMonthOffset(a11, timeZone: muiGio)
+            var leapMonth = leapOff - 2
+            if leapMonth <= 0 {
+                leapMonth += 12
+            }
+            if laThangNhuan && thangAm != leapMonth {
+                return nil
+            } else if laThangNhuan || off >= leapOff {
+                off += 1
+            }
+        } else if laThangNhuan {
+            return nil
+        }
+        let monthStart = getNewMoonDay(k + off, timeZone: muiGio)
+        let nextMonthStart = getNewMoonDay(k + off + 1, timeZone: muiGio)
+        let soNgay = max(29, min(30, nextMonthStart - monthStart))
+        return (monthStart, soNgay)
+    }
+
+    static func soNgayTrongThangAm(thangAm: Int, namAm: Int, laThangNhuan: Bool = false, muiGio: Double = 7.0) -> Int? {
+        return thongTinThangAm(thangAm: thangAm, namAm: namAm, laThangNhuan: laThangNhuan, muiGio: muiGio)?.soNgay
+    }
+
+    static func doiAmSangDuong(ngayAm: Int, thangAm: Int, namAm: Int, laThangNhuan: Bool = false, muiGio: Double = 7.0) -> (ngay: Int, thang: Int, nam: Int, daDieuChinhNgay: Bool)? {
+        guard (1...30).contains(ngayAm),
+              let info = thongTinThangAm(thangAm: thangAm, namAm: namAm, laThangNhuan: laThangNhuan, muiGio: muiGio) else {
+            return nil
+        }
+        let daDieuChinh = ngayAm > info.soNgay
+        let ngayHopLe = min(ngayAm, info.soNgay)
+        let d = jdToDate(info.monthStart + ngayHopLe - 1)
+        return (d.ngay, d.thang, d.nam, daDieuChinh)
+    }
+
+    static func doiAmSangDate(ngayAm: Int, thangAm: Int, namAm: Int, laThangNhuan: Bool = false, muiGio: Double = 7.0) -> (date: Date, daDieuChinhNgay: Bool)? {
+        guard let kq = doiAmSangDuong(ngayAm: ngayAm, thangAm: thangAm, namAm: namAm, laThangNhuan: laThangNhuan, muiGio: muiGio) else {
+            return nil
+        }
+        var comp = DateComponents()
+        comp.year = kq.nam
+        comp.month = kq.thang
+        comp.day = kq.ngay
+        comp.hour = 0
+        comp.minute = 0
+        comp.second = 0
+        guard let date = TienIchLich.lich.date(from: comp) else { return nil }
+        return (date, kq.daDieuChinhNgay)
+    }
+}
+
+enum LoaiSuKienNam: String, Codable, CaseIterable {
+    case ngayGio = "ngayGio"
+    case sinhNhat = "sinhNhat"
+    case kyNiem = "kyNiem"
+    case khac = "khac"
+
+    var tenHienThi: String {
+        switch self {
+        case .ngayGio: return "Ngày giỗ"
+        case .sinhNhat: return "Sinh nhật"
+        case .kyNiem: return "Kỷ niệm"
+        case .khac: return "Sự kiện"
+        }
+    }
+
+    var bieuTuongEmoji: String {
+        switch self {
+        case .ngayGio: return "🕯️"
+        case .sinhNhat: return "🎂"
+        case .kyNiem: return "💐"
+        case .khac: return "📌"
+        }
+    }
+}
+
+struct SuKienNam: Codable, Hashable, Identifiable {
+    var id: String = UUID().uuidString
+    var tenSuKien: String
+    var loaiSuKien: LoaiSuKienNam = .ngayGio
+    var laAmLich: Bool = true
+    var ngay: Int
+    var thang: Int
+    var laThangNhuan: Bool = false
+    var lapHangNam: Bool = true
+    var namCuThe: Int? = nil
+    var ghiChu: String = ""
+    var batNhacNho: Bool = true
+
+    init(
+        id: String = UUID().uuidString,
+        tenSuKien: String,
+        loaiSuKien: LoaiSuKienNam = .ngayGio,
+        laAmLich: Bool = true,
+        ngay: Int,
+        thang: Int,
+        laThangNhuan: Bool = false,
+        lapHangNam: Bool = true,
+        namCuThe: Int? = nil,
+        ghiChu: String = "",
+        batNhacNho: Bool = true
+    ) {
+        self.id = id
+        self.tenSuKien = tenSuKien
+        self.loaiSuKien = loaiSuKien
+        self.laAmLich = laAmLich
+        self.ngay = ngay
+        self.thang = thang
+        self.laThangNhuan = laThangNhuan
+        self.lapHangNam = lapHangNam
+        self.namCuThe = namCuThe
+        self.ghiChu = ghiChu
+        self.batNhacNho = batNhacNho
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, tenSuKien, loaiSuKien, laAmLich, ngay, thang, laThangNhuan, lapHangNam, namCuThe, ghiChu, batNhacNho
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? UUID().uuidString
+        self.tenSuKien = (try? c.decodeIfPresent(String.self, forKey: .tenSuKien)) ?? ""
+        self.loaiSuKien = (try? c.decodeIfPresent(LoaiSuKienNam.self, forKey: .loaiSuKien)) ?? .ngayGio
+        self.laAmLich = (try? c.decodeIfPresent(Bool.self, forKey: .laAmLich)) ?? true
+        self.ngay = (try? c.decodeIfPresent(Int.self, forKey: .ngay)) ?? 1
+        self.thang = (try? c.decodeIfPresent(Int.self, forKey: .thang)) ?? 1
+        self.laThangNhuan = (try? c.decodeIfPresent(Bool.self, forKey: .laThangNhuan)) ?? false
+        self.lapHangNam = (try? c.decodeIfPresent(Bool.self, forKey: .lapHangNam)) ?? true
+        self.namCuThe = try? c.decodeIfPresent(Int.self, forKey: .namCuThe)
+        self.ghiChu = (try? c.decodeIfPresent(String.self, forKey: .ghiChu)) ?? ""
+        self.batNhacNho = (try? c.decodeIfPresent(Bool.self, forKey: .batNhacNho)) ?? true
+    }
+
+    var chuoiNgayGoc: String {
+        let nhuan = (laAmLich && laThangNhuan) ? " nhuận" : ""
+        let namStr = (!lapHangNam && namCuThe != nil) ? "/\(namCuThe!)" : ""
+        return String(format: "%02d/%02d%@%@", ngay, thang, nhuan, namStr)
+    }
+
+    private func ngayDuongTrongNam(_ nam: Int) -> (date: Date, ngayAm: NgayAmLich, daDieuChinhNgay: Bool)? {
+        if laAmLich {
+            let dungNhuan = laThangNhuan && (LichAmVietNam.thangNhuanCuaNam(nam) == thang)
+            if laThangNhuan && !dungNhuan && !lapHangNam {
+                return nil
+            }
+            guard let kq = LichAmVietNam.doiAmSangDate(ngayAm: ngay, thangAm: thang, namAm: nam, laThangNhuan: dungNhuan) else {
+                return nil
+            }
+            let am = LichAmVietNam.doiDuongSangAm(kq.date)
+            return (kq.date, am, kq.daDieuChinhNgay)
+        } else {
+            let lich = TienIchLich.lich
+            var compThang = DateComponents()
+            compThang.year = nam
+            compThang.month = thang
+            compThang.day = 1
+            guard let dauThang = lich.date(from: compThang),
+                  let range = lich.range(of: .day, in: .month, for: dauThang) else {
+                return nil
+            }
+            let daDieuChinh = ngay > range.count
+            let ngayHopLe = min(ngay, range.count)
+            var comp = DateComponents()
+            comp.year = nam
+            comp.month = thang
+            comp.day = ngayHopLe
+            guard let date = lich.date(from: comp) else { return nil }
+            let am = LichAmVietNam.doiDuongSangAm(date)
+            return (date, am, daDieuChinh)
+        }
+    }
+
+    func ngayDuongDienRa(tu mocNgay: Date = Date()) -> (ngayDuong: Date, ngayAm: NgayAmLich, soNgayConLai: Int, daDieuChinhNgay: Bool)? {
+        let lich = TienIchLich.lich
+        let dauMoc = lich.startOfDay(for: mocNgay)
+
+        if !lapHangNam, let nam = namCuThe {
+            guard let kq = ngayDuongTrongNam(nam) else { return nil }
+            let soNgay = lich.dateComponents([.day], from: dauMoc, to: lich.startOfDay(for: kq.date)).day ?? 0
+            return (kq.date, kq.ngayAm, soNgay, kq.daDieuChinhNgay)
+        }
+
+        let namCoSo = laAmLich ? LichAmVietNam.doiDuongSangAm(dauMoc).nam : lich.component(.year, from: dauMoc)
+        var ungVien: [(date: Date, ngayAm: NgayAmLich, daDieuChinhNgay: Bool)] = []
+        for nam in (namCoSo - 1)...(namCoSo + 2) {
+            if let kq = ngayDuongTrongNam(nam), lich.startOfDay(for: kq.date) >= dauMoc {
+                ungVien.append(kq)
+            }
+        }
+        ungVien.sort { $0.date < $1.date }
+        guard let ganNhat = ungVien.first else { return nil }
+        let soNgay = lich.dateComponents([.day], from: dauMoc, to: lich.startOfDay(for: ganNhat.date)).day ?? 0
+        return (ganNhat.date, ganNhat.ngayAm, soNgay, ganNhat.daDieuChinhNgay)
+    }
+
+    func cacNgayDuongTrongKhoang(tu batDau: Date, den ketThuc: Date) -> [(ngayDuong: Date, ngayAm: NgayAmLich)] {
+        let lich = TienIchLich.lich
+        let dau = lich.startOfDay(for: batDau)
+        let cuoi = lich.startOfDay(for: ketThuc)
+
+        if !lapHangNam, let nam = namCuThe {
+            guard let kq = ngayDuongTrongNam(nam) else { return [] }
+            let d = lich.startOfDay(for: kq.date)
+            if d >= dau && d <= cuoi {
+                return [(kq.date, kq.ngayAm)]
+            }
+            return []
+        }
+
+        let namDau = (laAmLich ? LichAmVietNam.doiDuongSangAm(dau).nam : lich.component(.year, from: dau)) - 1
+        let namCuoi = (laAmLich ? LichAmVietNam.doiDuongSangAm(cuoi).nam : lich.component(.year, from: cuoi)) + 1
+        var ketQua: [(ngayDuong: Date, ngayAm: NgayAmLich)] = []
+        for nam in namDau...namCuoi {
+            if let kq = ngayDuongTrongNam(nam) {
+                let d = lich.startOfDay(for: kq.date)
+                if d >= dau && d <= cuoi {
+                    ketQua.append((kq.date, kq.ngayAm))
+                }
+            }
+        }
+        return ketQua.sorted { $0.ngayDuong < $1.ngayDuong }
+    }
+}
+
 // MARK: - 3. Cấu hình & Cài đặt Ứng dụng
 
 enum LoaiTabUngDung: String, Codable, CaseIterable {
@@ -762,6 +1210,7 @@ enum LoaiTabUngDung: String, Codable, CaseIterable {
     case lenhSanXuat = "lenhSanXuat"
     case baoCao = "baoCao"
     case calendar = "calendar"
+    case ngayGioSuKien = "ngayGioSuKien"
     case thucDon = "thucDon"
     case notes = "notes"
     case sheets = "sheets"
@@ -780,6 +1229,7 @@ enum LoaiTabUngDung: String, Codable, CaseIterable {
         case .lenhSanXuat: return "Lệnh SX"
         case .baoCao: return "Báo cáo"
         case .calendar: return "Lịch"
+        case .ngayGioSuKien: return "Ngày giỗ & Sự kiện"
         case .thucDon: return "Thực đơn"
         case .notes: return "Ghi chú"
         case .sheets: return "Sheets"
@@ -796,6 +1246,7 @@ enum LoaiTabUngDung: String, Codable, CaseIterable {
         case .lenhSanXuat: return "Tab Lệnh sản xuất (OCR)"
         case .baoCao: return "Tab Báo cáo (TBM)"
         case .calendar: return "Tab Lịch làm việc"
+        case .ngayGioSuKien: return "Tab Ngày giỗ & Sự kiện 🕯️"
         case .thucDon: return "Tab Thực đơn 🍱"
         case .notes: return "Tab Ghi chú"
         case .sheets: return "Tab Trang tính (Sheets)"
@@ -812,6 +1263,7 @@ enum LoaiTabUngDung: String, Codable, CaseIterable {
         case .lenhSanXuat: return "doc.text.viewfinder"
         case .baoCao: return "list.clipboard"
         case .calendar: return "calendar"
+        case .ngayGioSuKien: return "calendar.badge.clock"
         case .thucDon: return "fork.knife"
         case .notes: return "doc.text"
         case .sheets: return "square.grid.2x2"
@@ -833,6 +1285,7 @@ enum LoaiTabUngDung: String, Codable, CaseIterable {
         case .media: return 7
         case .reminders: return 8
         case .troLyCan: return 10
+        case .ngayGioSuKien: return 11
         case .caiDat: return 9
         }
     }
@@ -844,6 +1297,7 @@ struct TrangThaiTab: Codable, Hashable {
     var lenhSanXuat: Bool = true
     var baoCao: Bool = true
     var calendar: Bool = true
+    var ngayGioSuKien: Bool = true
     var thucDon: Bool = true
     var notes: Bool = true
     var sheets: Bool = true
@@ -856,6 +1310,7 @@ struct TrangThaiTab: Codable, Hashable {
         lenhSanXuat: Bool = true,
         baoCao: Bool = true,
         calendar: Bool = true,
+        ngayGioSuKien: Bool = true,
         thucDon: Bool = true,
         notes: Bool = true,
         sheets: Bool = true,
@@ -867,6 +1322,7 @@ struct TrangThaiTab: Codable, Hashable {
         self.lenhSanXuat = lenhSanXuat
         self.baoCao = baoCao
         self.calendar = calendar
+        self.ngayGioSuKien = ngayGioSuKien
         self.thucDon = thucDon
         self.notes = notes
         self.sheets = sheets
@@ -875,7 +1331,7 @@ struct TrangThaiTab: Codable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case xuongCan, troLyCan, lenhSanXuat, baoCao, calendar, thucDon, notes, sheets, media, reminders
+        case xuongCan, troLyCan, lenhSanXuat, baoCao, calendar, ngayGioSuKien, thucDon, notes, sheets, media, reminders
     }
 
     init(from decoder: Decoder) throws {
@@ -885,6 +1341,7 @@ struct TrangThaiTab: Codable, Hashable {
         self.lenhSanXuat = (try? c.decodeIfPresent(Bool.self, forKey: .lenhSanXuat)) ?? true
         self.baoCao = (try? c.decodeIfPresent(Bool.self, forKey: .baoCao)) ?? true
         self.calendar = (try? c.decodeIfPresent(Bool.self, forKey: .calendar)) ?? true
+        self.ngayGioSuKien = (try? c.decodeIfPresent(Bool.self, forKey: .ngayGioSuKien)) ?? true
         self.thucDon = (try? c.decodeIfPresent(Bool.self, forKey: .thucDon)) ?? true
         self.notes = (try? c.decodeIfPresent(Bool.self, forKey: .notes)) ?? true
         self.sheets = (try? c.decodeIfPresent(Bool.self, forKey: .sheets)) ?? true
@@ -899,6 +1356,7 @@ struct TrangThaiTab: Codable, Hashable {
         case .lenhSanXuat: return lenhSanXuat
         case .baoCao: return baoCao
         case .calendar: return calendar
+        case .ngayGioSuKien: return ngayGioSuKien
         case .thucDon: return thucDon
         case .notes: return notes
         case .sheets: return sheets
@@ -915,6 +1373,7 @@ struct TrangThaiTab: Codable, Hashable {
         case .lenhSanXuat: lenhSanXuat = bat
         case .baoCao: baoCao = bat
         case .calendar: calendar = bat
+        case .ngayGioSuKien: ngayGioSuKien = bat
         case .thucDon: thucDon = bat
         case .notes: notes = bat
         case .sheets: sheets = bat
@@ -946,6 +1405,8 @@ struct CaiDatUngDung: Codable {
                 ketQua.insert(.troLyCan, at: min(idxXC + 1, ketQua.count))
             } else if macDinh == .baoCao, let idxLenhSX = ketQua.firstIndex(of: .lenhSanXuat) {
                 ketQua.insert(.baoCao, at: min(idxLenhSX + 1, ketQua.count))
+            } else if macDinh == .ngayGioSuKien, let idxCal = ketQua.firstIndex(of: .calendar) {
+                ketQua.insert(.ngayGioSuKien, at: min(idxCal + 1, ketQua.count))
             } else if let idxCaiDat = ketQua.firstIndex(of: .caiDat) {
                 ketQua.insert(macDinh, at: idxCaiDat)
             } else {
@@ -975,6 +1436,10 @@ struct CaiDatUngDung: Codable {
     var gioThongBaoLenhSXCaNgay: Date = TienIchLich.taoGio(gio: 7, phut: 30)
     var gioThongBaoLenhSXCaDem: Date = TienIchLich.taoGio(gio: 19, phut: 30)
 
+    // Thông báo Ngày giỗ & Sự kiện trong năm (đầu tháng & trước sự kiện 2 ngày)
+    var batThongBaoSuKienNam: Bool = true
+    var gioThongBaoSuKienNam: Date = TienIchLich.taoGio(gio: 7, phut: 30)
+
     var geminiApiKey: String = ""
     var geminiModel: String = "gemini-3.5-flash-lite"
     var sheetWebhookUrl: String = "https://script.google.com/macros/s/AKfycbwmGmcshrvrCsfmqXmj1qlyERulh0CtawveADAMK8rwR4g-Oa5h4NMEo73EiSrIiNcK/exec"
@@ -1003,6 +1468,7 @@ struct CaiDatUngDung: Codable {
         case gioThongBaoThucDonSang, gioThongBaoThucDonTrua, gioThongBaoThucDonChieu, gioThongBaoThucDonDem
         case gioThongBaoThucDonNgay
         case batThongBaoLenhSX, gioThongBaoLenhSXCaNgay, gioThongBaoLenhSXCaDem
+        case batThongBaoSuKienNam, gioThongBaoSuKienNam
         case geminiApiKey, geminiModel, sheetWebhookUrl
         case driveKey, driveFolderId, driveScriptUrl, driveClientId, driveClientSecret, driveRefreshToken
     }
@@ -1034,6 +1500,8 @@ struct CaiDatUngDung: Codable {
         self.batThongBaoLenhSX = (try? c.decodeIfPresent(Bool.self, forKey: .batThongBaoLenhSX)) ?? true
         self.gioThongBaoLenhSXCaNgay = (try? c.decodeIfPresent(Date.self, forKey: .gioThongBaoLenhSXCaNgay)) ?? TienIchLich.taoGio(gio: 7, phut: 30)
         self.gioThongBaoLenhSXCaDem = (try? c.decodeIfPresent(Date.self, forKey: .gioThongBaoLenhSXCaDem)) ?? TienIchLich.taoGio(gio: 19, phut: 30)
+        self.batThongBaoSuKienNam = (try? c.decodeIfPresent(Bool.self, forKey: .batThongBaoSuKienNam)) ?? true
+        self.gioThongBaoSuKienNam = (try? c.decodeIfPresent(Date.self, forKey: .gioThongBaoSuKienNam)) ?? TienIchLich.taoGio(gio: 7, phut: 30)
         self.geminiApiKey = (try? c.decodeIfPresent(String.self, forKey: .geminiApiKey)) ?? ""
         let mModel = (try? c.decodeIfPresent(String.self, forKey: .geminiModel)) ?? "gemini-3.5-flash-lite"
         self.geminiModel = mModel.isEmpty ? "gemini-3.5-flash-lite" : mModel
@@ -1067,6 +1535,8 @@ struct CaiDatUngDung: Codable {
         try c.encode(batThongBaoLenhSX, forKey: .batThongBaoLenhSX)
         try c.encode(gioThongBaoLenhSXCaNgay, forKey: .gioThongBaoLenhSXCaNgay)
         try c.encode(gioThongBaoLenhSXCaDem, forKey: .gioThongBaoLenhSXCaDem)
+        try c.encode(batThongBaoSuKienNam, forKey: .batThongBaoSuKienNam)
+        try c.encode(gioThongBaoSuKienNam, forKey: .gioThongBaoSuKienNam)
         try c.encode(geminiApiKey, forKey: .geminiApiKey)
         try c.encode(geminiModel, forKey: .geminiModel)
         try c.encode(sheetWebhookUrl, forKey: .sheetWebhookUrl)
@@ -1145,6 +1615,7 @@ extension Notification.Name {
     static let xuongCanCapNhat = Notification.Name("XuongCanCapNhat")
     static let thucDonCapNhat = Notification.Name("ThucDonCapNhat")
     static let lenhSanXuatCapNhat = Notification.Name("LenhSanXuatCapNhat")
+    static let suKienNamCapNhat = Notification.Name("SuKienNamCapNhat")
     static let trangThaiDongBoThayDoi = Notification.Name("TrangThaiDongBoThayDoi")
 }
 
@@ -1163,6 +1634,7 @@ final class ThuMucDuLieu {
     let tepThucDon: URL
     let tepLenhSanXuat: URL
     let tepBaoCao: URL
+    let tepSuKienNam: URL
 
     private let maHoa: JSONEncoder = {
         let bo = JSONEncoder()
@@ -1196,6 +1668,7 @@ final class ThuMucDuLieu {
         tepThucDon = thuMuc.appendingPathComponent("thuc-don.json")
         tepLenhSanXuat = thuMuc.appendingPathComponent("lenh-san-xuat.json")
         tepBaoCao = thuMuc.appendingPathComponent("bao-cao-tbm.json")
+        tepSuKienNam = thuMuc.appendingPathComponent("su-kien-nam.json")
 
         try? FileManager.default.createDirectory(at: thuMuc, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(at: thuMucAnhCache, withIntermediateDirectories: true)
@@ -1233,6 +1706,7 @@ final class KhoDuLieu {
     private(set) var duLieuThucDon: DuLieuThucDon = DuLieuThucDon.duLieuMauThang11()
     private(set) var duLieuLenhSX: DuLieuLenhSanXuat = DuLieuLenhSanXuat.mauHoaPhatDungQuat()
     private(set) var duLieuBaoCao: DuLieuBaoCaoTBM = DuLieuBaoCaoTBM()
+    private(set) var danhSachSuKienNam: [SuKienNam] = []
     var caiDat: CaiDatUngDung = CaiDatUngDung()
 
     var mauSac: BangMauChuDe {
@@ -1300,6 +1774,10 @@ final class KhoDuLieu {
         } else {
             duLieuLenhSX = DuLieuLenhSanXuat.mauHoaPhatDungQuat()
             tm.ghi(duLieuLenhSX, vao: tm.tepLenhSanXuat)
+        }
+
+        if let dsSK = tm.doc([SuKienNam].self, tu: tm.tepSuKienNam) {
+            danhSachSuKienNam = dsSK
         }
 
         if let bc = tm.doc(DuLieuBaoCaoTBM.self, tu: tm.tepBaoCao) {
@@ -1429,6 +1907,16 @@ final class KhoDuLieu {
         }
     }
 
+    func luuDanhSachSuKienNam(_ moi: [SuKienNam], dongBoSupabase: Bool = true) {
+        danhSachSuKienNam = moi
+        ThuMucDuLieu.dungChung.ghi(moi, vao: ThuMucDuLieu.dungChung.tepSuKienNam)
+        TienIchLich.capNhatTatCaThongBaoSuKienNam()
+        NotificationCenter.default.post(name: .suKienNamCapNhat, object: nil)
+        if dongBoSupabase {
+            DichVuSupabase.dungChung.dongBoDuLieuTuDong()
+        }
+    }
+
     func luuThuTuTab(_ thuTuMoi: [String]) {
         let chuan = CaiDatUngDung.chuanHoaDanhSachTab(thuTuMoi).map(\.rawValue)
         UserDefaults.standard.set(chuan, forKey: "SAVED_TAB_ORDER_V1")
@@ -1456,6 +1944,7 @@ final class KhoDuLieu {
         TienIchLich.capNhatTatCaThongBaoLich()
         TienIchLich.capNhatTatCaThongBaoThucDon()
         TienIchLich.capNhatTatCaThongBaoLenhSX()
+        TienIchLich.capNhatTatCaThongBaoSuKienNam()
         if thongBao {
             NotificationCenter.default.post(name: .caiDatThayDoi, object: nil)
         }
@@ -2131,6 +2620,134 @@ enum TienIchLich {
 
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1.5, repeats: false)
         let req = UNNotificationRequest(identifier: "LENHSX_TEST_\(UUID().uuidString)", content: noiDung, trigger: trigger)
+        UNUserNotificationCenter.current().add(req)
+    }
+
+    // MARK: - Thông Báo Ngày Giỗ & Sự Kiện Trong Năm (Đầu Tháng & Trước 2 Ngày)
+
+    static func capNhatTatCaThongBaoSuKienNam(hoanThanh: ((Int) -> Void)? = nil) {
+        let trungTam = UNUserNotificationCenter.current()
+        let cd = KhoDuLieu.dungChung.caiDat
+        let danhSach = KhoDuLieu.dungChung.danhSachSuKienNam.filter { $0.batNhacNho }
+
+        trungTam.getPendingNotificationRequests { dsHienTai in
+            let cacIdCu = dsHienTai.map(\.identifier).filter { $0.hasPrefix("SUKIENNAM_") }
+            if !cacIdCu.isEmpty {
+                trungTam.removePendingNotificationRequests(withIdentifiers: cacIdCu)
+            }
+
+            guard cd.batThongBaoSuKienNam, !danhSach.isEmpty else {
+                DispatchQueue.main.async { hoanThanh?(0) }
+                return
+            }
+
+            let tpGio = lich.dateComponents([.hour, .minute], from: cd.gioThongBaoSuKienNam)
+            let gioBao = tpGio.hour ?? 7
+            let phutBao = tpGio.minute ?? 30
+            let bayGio = Date()
+            let dauHomNay = lich.startOfDay(for: bayGio)
+            let ketThucQuet = lich.date(byAdding: .day, value: 400, to: dauHomNay) ?? bayGio
+
+            var cacYeuCauSapToi: [(thoiDiem: Date, req: UNNotificationRequest)] = []
+
+            // Gom sự kiện theo tháng dương lịch (year * 100 + month) để báo đầu tháng
+            var suKienTheoThang: [Int: [(ngayDuong: Date, ngayAm: NgayAmLich, suKien: SuKienNam)]] = [:]
+
+            for sk in danhSach {
+                let cacLan = sk.cacNgayDuongTrongKhoang(tu: dauHomNay, den: ketThucQuet)
+                for lan in cacLan {
+                    let tp = lich.dateComponents([.year, .month], from: lan.ngayDuong)
+                    if let y = tp.year, let m = tp.month {
+                        let khoaThang = y * 100 + m
+                        suKienTheoThang[khoaThang, default: []].append((lan.ngayDuong, lan.ngayAm, sk))
+                    }
+
+                    // 1. Thông báo trước sự kiện 2 ngày
+                    if let ngayTruoc2 = lich.date(byAdding: .day, value: -2, to: lan.ngayDuong),
+                       let thoiDiemBao = lich.date(bySettingHour: gioBao, minute: phutBao, second: 0, of: ngayTruoc2),
+                       thoiDiemBao > bayGio {
+                        let khoaNgay = dinhDangKhoaNgay.string(from: lan.ngayDuong)
+                        let duongStr = dinhDangNgayViet.string(from: lan.ngayDuong)
+                        let thuStr = thuVietNam(lan.ngayDuong)
+                        let noiDung = UNMutableNotificationContent()
+                        noiDung.title = "\(sk.loaiSuKien.bieuTuongEmoji) Còn 2 ngày nữa: \(sk.tenSuKien)"
+                        let gc = sk.ghiChu.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let dongGhiChu = gc.isEmpty ? "" : "\n📝 \(gc)"
+                        noiDung.body = "Diễn ra ngày \(thuStr), \(duongStr) (\(lan.ngayAm.chuoiDayDu))\(dongGhiChu)"
+                        noiDung.sound = .default
+
+                        let tpTrigger = lich.dateComponents([.year, .month, .day, .hour, .minute], from: thoiDiemBao)
+                        let trigger = UNCalendarNotificationTrigger(dateMatching: tpTrigger, repeats: false)
+                        let id = "SUKIENNAM_TRUOC2_\(sk.id)_\(khoaNgay)"
+                        cacYeuCauSapToi.append((thoiDiemBao, UNNotificationRequest(identifier: id, content: noiDung, trigger: trigger)))
+                    }
+                }
+            }
+
+            // 2. Thông báo đầu tháng (sáng ngày 01 Dương lịch hàng tháng)
+            for (khoaThang, danhSachThang) in suKienTheoThang {
+                let nam = khoaThang / 100
+                let thang = khoaThang % 100
+                var compDauThang = DateComponents()
+                compDauThang.year = nam
+                compDauThang.month = thang
+                compDauThang.day = 1
+                compDauThang.hour = gioBao
+                compDauThang.minute = phutBao
+                compDauThang.second = 0
+                guard let thoiDiemDauThang = lich.date(from: compDauThang),
+                      thoiDiemDauThang > bayGio else { continue }
+
+                let daSapXep = danhSachThang.sorted { $0.ngayDuong < $1.ngayDuong }
+                let cacDong = daSapXep.map { item -> String in
+                    let ngayD = String(format: "%02d/%02d", lich.component(.day, from: item.ngayDuong), thang)
+                    return "• \(ngayD) (\(item.ngayAm.chuoiNgan) ÂL): \(item.suKien.loaiSuKien.bieuTuongEmoji) \(item.suKien.tenSuKien)"
+                }
+
+                let noiDung = UNMutableNotificationContent()
+                noiDung.title = "📅 Sự kiện tháng \(thang)/\(nam) (\(daSapXep.count) mục)"
+                noiDung.body = cacDong.joined(separator: "\n")
+                noiDung.sound = .default
+
+                let tpTrigger = lich.dateComponents([.year, .month, .day, .hour, .minute], from: thoiDiemDauThang)
+                let trigger = UNCalendarNotificationTrigger(dateMatching: tpTrigger, repeats: false)
+                let id = "SUKIENNAM_DAUTHANG_\(nam)_\(thang)"
+                cacYeuCauSapToi.append((thoiDiemDauThang, UNNotificationRequest(identifier: id, content: noiDung, trigger: trigger)))
+            }
+
+            cacYeuCauSapToi.sort { $0.thoiDiem < $1.thoiDiem }
+            let gioiHan = Array(cacYeuCauSapToi.prefix(24))
+            for item in gioiHan {
+                trungTam.add(item.req)
+            }
+            DispatchQueue.main.async {
+                hoanThanh?(gioiHan.count)
+            }
+        }
+    }
+
+    static func guiThongBaoThuSuKienNam() {
+        xinQuyenThongBao()
+        let homNay = Date()
+        let ds = KhoDuLieu.dungChung.danhSachSuKienNam
+        let sapToi = ds.compactMap { sk -> (SuKienNam, (ngayDuong: Date, ngayAm: NgayAmLich, soNgayConLai: Int, daDieuChinhNgay: Bool))? in
+            guard let kq = sk.ngayDuongDienRa(tu: homNay), kq.soNgayConLai >= 0 else { return nil }
+            return (sk, kq)
+        }.sorted { $0.1.soNgayConLai < $1.1.soNgayConLai }.first
+
+        let noiDung = UNMutableNotificationContent()
+        if let (sk, kq) = sapToi {
+            let duongStr = dinhDangNgayViet.string(from: kq.ngayDuong)
+            noiDung.title = "\(sk.loaiSuKien.bieuTuongEmoji) Sắp tới: \(sk.tenSuKien) (còn \(kq.soNgayConLai) ngày)"
+            noiDung.body = "Ngày \(thuVietNam(kq.ngayDuong)), \(duongStr) (\(kq.ngayAm.chuoiDayDu))"
+        } else {
+            noiDung.title = "🕯️ Thông báo Ngày giỗ & Sự kiện"
+            noiDung.body = "Chế độ nhắc đầu tháng & trước sự kiện 2 ngày đã hoạt động!"
+        }
+        noiDung.sound = .default
+
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1.5, repeats: false)
+        let req = UNNotificationRequest(identifier: "SUKIENNAM_TEST_\(UUID().uuidString)", content: noiDung, trigger: trigger)
         UNUserNotificationCenter.current().add(req)
     }
 }

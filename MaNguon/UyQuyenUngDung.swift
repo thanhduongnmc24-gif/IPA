@@ -14,6 +14,7 @@ final class UyQuyenUngDung: UIResponder, UIApplicationDelegate, UNUserNotificati
         TienIchLich.capNhatTatCaThongBaoLich()
         TienIchLich.capNhatTatCaThongBaoThucDon()
         TienIchLich.capNhatTatCaThongBaoLenhSX()
+        TienIchLich.capNhatTatCaThongBaoSuKienNam()
 
         NotificationCenter.default.addObserver(
             self,
@@ -25,6 +26,12 @@ final class UyQuyenUngDung: UIResponder, UIApplicationDelegate, UNUserNotificati
             self,
             selector: #selector(khiUngDungTamDungHoacThoat),
             name: UIApplication.willTerminateNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(khiUngDungQuayLai),
+            name: UIApplication.willEnterForegroundNotification,
             object: nil
         )
 
@@ -43,6 +50,10 @@ final class UyQuyenUngDung: UIResponder, UIApplicationDelegate, UNUserNotificati
 
     @objc private func khiUngDungTamDungHoacThoat() {
         KhoDuLieu.dungChung.sapXepTatCaBangXuongCanAZ(dongBoSupabase: false)
+    }
+
+    @objc private func khiUngDungQuayLai() {
+        TienIchLich.capNhatTatCaThongBaoSuKienNam()
     }
 
     func userNotificationCenter(

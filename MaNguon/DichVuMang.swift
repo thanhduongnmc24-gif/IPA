@@ -669,10 +669,14 @@ final class DichVuSupabase {
         let thucDonObj = (try? JSONSerialization.jsonObject(with: encoder.encode(kho.duLieuThucDon))) ?? [:]
         let lenhSXObj = (try? JSONSerialization.jsonObject(with: encoder.encode(kho.duLieuLenhSX))) ?? [:]
         let baoCaoObj = (try? JSONSerialization.jsonObject(with: encoder.encode(kho.duLieuBaoCao))) ?? [:]
+        let suKienNamArr = (try? JSONSerialization.jsonObject(with: encoder.encode(kho.danhSachSuKienNam))) ?? []
 
         let backupData: [String: Any] = [
             "LENH_SAN_XUAT": lenhSXObj,
             "BAO_CAO_TBM": baoCaoObj,
+            "SU_KIEN_NAM": suKienNamArr,
+            "SU_KIEN_NAM_NOTIF_ENABLED": kho.caiDat.batThongBaoSuKienNam,
+            "SU_KIEN_NAM_NOTIF_TIME": ISO8601DateFormatter().string(from: kho.caiDat.gioThongBaoSuKienNam),
             "TAB_ORDER": kho.caiDat.thuTuTab,
             "QUICK_NOTES": notesArr,
             "CALENDAR_NOTES": calDict,
@@ -871,6 +875,10 @@ final class DichVuSupabase {
            !bc.noiDungMau.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             kho.luuDuLieuBaoCao(bc, dongBoSupabase: false)
         }
+        if let d = layDataJSON(tu: backup["SU_KIEN_NAM"]),
+           let dsSK = tm.giaiMaDuLieu([SuKienNam].self, tu: d) {
+            kho.luuDanhSachSuKienNam(dsSK, dongBoSupabase: false)
+        }
 
         var cd = kho.caiDat
         let daCoThuTuCucBo = (UserDefaults.standard.stringArray(forKey: "SAVED_TAB_ORDER_V1") != nil)
@@ -911,6 +919,13 @@ final class DichVuSupabase {
         if let sLsxNight = backup["LENH_SX_NOTIF_NIGHT_TIME"] as? String,
            let dLsxNight = TienIchLich.docNgayISO(sLsxNight) {
             cd.gioThongBaoLenhSXCaDem = dLsxNight
+        }
+        if let skNotif = backup["SU_KIEN_NAM_NOTIF_ENABLED"] as? Bool {
+            cd.batThongBaoSuKienNam = skNotif
+        }
+        if let sSkTime = backup["SU_KIEN_NAM_NOTIF_TIME"] as? String,
+           let dSkTime = TienIchLich.docNgayISO(sSkTime) {
+            cd.gioThongBaoSuKienNam = dSkTime
         }
         if let sDate = backup["CYCLE_START_DATE"] as? String,
            let d = TienIchLich.docNgayISO(sDate) {

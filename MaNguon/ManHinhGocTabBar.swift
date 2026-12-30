@@ -499,6 +499,8 @@ final class ManHinhGocTabBar: UITabBarController,
             rootVC = ManHinhBaoCao()
         case .calendar:
             rootVC = ManHinhLich()
+        case .ngayGioSuKien:
+            rootVC = ManHinhNgayGioSuKien()
         case .thucDon:
             rootVC = ManHinhThucDon()
         case .notes:
@@ -545,6 +547,7 @@ final class ManHinhGocTabBar: UITabBarController,
         case is ManHinhLenhSanXuat: return .lenhSanXuat
         case is ManHinhBaoCao: return .baoCao
         case is ManHinhLich: return .calendar
+        case is ManHinhNgayGioSuKien: return .ngayGioSuKien
         case is ManHinhThucDon: return .thucDon
         case is ManHinhGhiChu: return .notes
         case is ManHinhSheets: return .sheets
