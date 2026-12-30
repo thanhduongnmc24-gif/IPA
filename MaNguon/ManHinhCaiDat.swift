@@ -1,6 +1,7 @@
 import UIKit
+import PhotosUI
 
-final class ManHinhCaiDat: UIViewController {
+final class ManHinhCaiDat: UIViewController, PHPickerViewControllerDelegate {
     private let cuon = UIScrollView()
     private let nganChinh = UIStackView()
 
@@ -225,6 +226,42 @@ final class ManHinhCaiDat: UIViewController {
         nganTab.addArrangedSubview(taoHangCongTac(ten: "Chế độ Tối (Dark Mode)", dangBat: banNhap.giaoDienToi) { [weak self] bat in
             self?.banNhap.giaoDienToi = bat
         })
+
+        let lbKieuGD = UILabel()
+        lbKieuGD.text = "Kiểu giao diện Menu chính:"
+        lbKieuGD.font = .systemFont(ofSize: 13.5, weight: .medium)
+        lbKieuGD.textColor = mau.text
+        nganTab.addArrangedSubview(lbKieuGD)
+
+        let chonKieuGD = UISegmentedControl(items: ["☰ Menu trượt", "🪟 Giao diện Kính"])
+        chonKieuGD.selectedSegmentIndex = banNhap.giaoDienKinh ? 1 : 0
+        chonKieuGD.selectedSegmentTintColor = mau.primary
+        chonKieuGD.setTitleTextAttributes([.foregroundColor: UIColor.white, .font: UIFont.systemFont(ofSize: 12.5, weight: .bold)], for: .selected)
+        chonKieuGD.setTitleTextAttributes([.foregroundColor: mau.text, .font: UIFont.systemFont(ofSize: 12.5, weight: .medium)], for: .normal)
+        chonKieuGD.addAction(UIAction { [weak self, weak chonKieuGD] _ in
+            guard let self, let chonKieuGD else { return }
+            self.banNhap.giaoDienKinh = (chonKieuGD.selectedSegmentIndex == 1)
+            self.veGiaoDien()
+        }, for: .valueChanged)
+        nganTab.addArrangedSubview(chonKieuGD)
+
+        if banNhap.giaoDienKinh {
+            let coAnhNen = FileManager.default.fileExists(atPath: ThuMucDuLieu.dungChung.tepHinhNenKinh.path)
+            let hangNenKinh = UIStackView(arrangedSubviews: [
+                taoNutNho(coAnhNen ? "🖼️ Đổi ảnh nền mờ" : "🖼️ Chọn ảnh nền mờ", mau: mau.primary) { [weak self] in
+                    self?.moChonAnhNenKinh()
+                },
+                taoNutNho("✨ Nền kính mặc định", mau: mau.subText) { [weak self] in
+                    try? FileManager.default.removeItem(at: ThuMucDuLieu.dungChung.tepHinhNenKinh)
+                    NotificationCenter.default.post(name: .caiDatThayDoi, object: nil)
+                    self?.veGiaoDien()
+                    self?.hienThongBao("Đã khôi phục nền", "Đã chuyển về nền kính mờ mặc định.")
+                }
+            ])
+            hangNenKinh.distribution = .fillEqually
+            hangNenKinh.spacing = 8
+            nganTab.addArrangedSubview(hangNenKinh)
+        }
         nganTab.addArrangedSubview(taoVachNgan())
 
         let lbHuongDanTab = UILabel()
@@ -705,6 +742,31 @@ final class ManHinhCaiDat: UIViewController {
             }
         })
         present(alert, animated: true)
+    }
+
+    private func moChonAnhNenKinh() {
+        var config = PHPickerConfiguration(photoLibrary: .shared())
+        config.selectionLimit = 1
+        config.filter = .images
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = self
+        present(picker, animated: true)
+    }
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let provider = results.first?.itemProvider,
+              provider.canLoadObject(ofClass: UIImage.self) else { return }
+        provider.loadObject(ofClass: UIImage.self) { [weak self] obj, _ in
+            guard let img = obj as? UIImage,
+                  let data = img.jpegData(compressionQuality: 0.82) else { return }
+            try? data.write(to: ThuMucDuLieu.dungChung.tepHinhNenKinh, options: .atomic)
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: .caiDatThayDoi, object: nil)
+                self?.veGiaoDien()
+                self?.hienThongBao("Đã cập nhật nền kính", "Ảnh nền mờ cho Giao diện Kính đã được lưu!")
+            }
+        }
     }
 
     private func hienThongBao(_ tieuDe: String, _ noiDung: String) {

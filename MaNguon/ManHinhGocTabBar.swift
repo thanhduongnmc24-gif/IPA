@@ -109,6 +109,10 @@ final class ManHinhGocTabBar: UITabBarController,
     private var dangMoMenu: Bool = false
     private var danhSachTabHienThi: [LoaiTabUngDung] = []
 
+    // Giao diện Kính (Liquid Glass Hub)
+    private let manHinhKinh = ManHinhKinhMenu()
+    private var dangMoManHinhKinh: Bool = false
+
     private var vuotTuCanhTrai: UIScreenEdgePanGestureRecognizer!
     private var vuotVungTrai: UIPanGestureRecognizer!
     private var vuotDongMenu: UIPanGestureRecognizer!
@@ -123,9 +127,14 @@ final class ManHinhGocTabBar: UITabBarController,
 
         taoHuyHieuDongBo()
         taoGiaoDienMenuTrai()
+        taoGiaoDienKinh()
         caiDatCuChiVuotMenu()
         capNhatDanhSachTab(giuTabCaiDat: false)
         capNhatGiaoDien()
+
+        if KhoDuLieu.dungChung.caiDat.giaoDienKinh {
+            moManHinhKinh(coHieuUng: false)
+        }
 
         NotificationCenter.default.addObserver(
             self,
@@ -159,9 +168,10 @@ final class ManHinhGocTabBar: UITabBarController,
         if !tabBar.isHidden {
             tabBar.isHidden = true
         }
-        view.bringSubviewToFront(huyHieuDongBo)
         view.bringSubviewToFront(lopNenMo)
         view.bringSubviewToFront(khungMenuTrai)
+        view.bringSubviewToFront(manHinhKinh)
+        view.bringSubviewToFront(huyHieuDongBo)
     }
 
     deinit {
@@ -186,6 +196,81 @@ final class ManHinhGocTabBar: UITabBarController,
         khungMenuTrai.backgroundColor = mau.card
         bangMenu.backgroundColor = mau.card
         bangMenu.reloadData()
+
+        let loaiDangChon = selectedViewController.flatMap { xacDinhLoaiTab(cua: $0) }
+        manHinhKinh.capNhat(danhSach: danhSachTabHienThi, dangChon: loaiDangChon)
+        capNhatBieuTuongNutMenuTatCaTab()
+        if !KhoDuLieu.dungChung.caiDat.giaoDienKinh && dangMoManHinhKinh {
+            dongManHinhKinh(coHieuUng: false)
+        }
+    }
+
+    // MARK: - Giao diện Kính (Liquid Glass Hub)
+
+    private func taoGiaoDienKinh() {
+        manHinhKinh.isHidden = true
+        manHinhKinh.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(manHinhKinh)
+
+        NSLayoutConstraint.activate([
+            manHinhKinh.topAnchor.constraint(equalTo: view.topAnchor),
+            manHinhKinh.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            manHinhKinh.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            manHinhKinh.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
+
+        manHinhKinh.khiChonTab = { [weak self] loai in
+            guard let self else { return }
+            if let idx = self.danhSachTabHienThi.firstIndex(of: loai) {
+                self.selectedIndex = idx
+                self.bangMenu.reloadData()
+            }
+            self.dongManHinhKinh(coHieuUng: true)
+        }
+
+        manHinhKinh.khiDoiThuTu = { [weak self] thuTuMoi in
+            guard let self else { return }
+            let loaiDangChon = self.selectedViewController.flatMap { self.xacDinhLoaiTab(cua: $0) }
+            self.danhSachTabHienThi = thuTuMoi
+            let vcsMoi = thuTuMoi.map { self.taoHoacLayNavigationController(cho: $0) }
+            self.setViewControllers(vcsMoi, animated: false)
+            self.tabBar.isHidden = true
+            if let loaiDangChon, let idx = thuTuMoi.firstIndex(of: loaiDangChon) {
+                self.selectedIndex = idx
+            }
+            self.luuThuTuTabTuDanhSachLoai(thuTuMoi)
+            self.bangMenu.reloadData()
+        }
+
+        manHinhKinh.khiDongMenu = { [weak self] in
+            self?.dongManHinhKinh(coHieuUng: true)
+        }
+    }
+
+    @objc func moManHinhKinh(coHieuUng: Bool = true) {
+        view.endEditing(true)
+        if dangMoMenu {
+            dongMenuTrai()
+        }
+        dangMoManHinhKinh = true
+        let loaiDangChon = selectedViewController.flatMap { xacDinhLoaiTab(cua: $0) }
+        manHinhKinh.capNhat(danhSach: danhSachTabHienThi, dangChon: loaiDangChon)
+        view.bringSubviewToFront(manHinhKinh)
+        view.bringSubviewToFront(huyHieuDongBo)
+        manHinhKinh.hien(coHieuUng: coHieuUng)
+    }
+
+    @objc func dongManHinhKinh(coHieuUng: Bool = true) {
+        dangMoManHinhKinh = false
+        manHinhKinh.an(coHieuUng: coHieuUng)
+    }
+
+    @objc private func bamNutMenuGoc() {
+        if KhoDuLieu.dungChung.caiDat.giaoDienKinh {
+            moManHinhKinh(coHieuUng: true)
+        } else {
+            moMenuTrai()
+        }
     }
 
     // MARK: - Khởi tạo giao diện Menu trượt bên trái (giống mẫu DUONGNT)
@@ -304,10 +389,10 @@ final class ManHinhGocTabBar: UITabBarController,
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         if gestureRecognizer === vuotTuCanhTrai {
-            return !dangMoMenu
+            return !dangMoMenu && !dangMoManHinhKinh && !KhoDuLieu.dungChung.caiDat.giaoDienKinh
         }
         if gestureRecognizer === vuotVungTrai, let pan = gestureRecognizer as? UIPanGestureRecognizer {
-            guard !dangMoMenu else { return false }
+            guard !dangMoMenu && !dangMoManHinhKinh && !KhoDuLieu.dungChung.caiDat.giaoDienKinh else { return false }
             // Không mở menu nếu đang đẩy sâu trong NavigationStack (để giữ cử chỉ back mặc định)
             if let nav = selectedViewController as? UINavigationController, nav.viewControllers.count > 1 {
                 return false
@@ -427,21 +512,33 @@ final class ManHinhGocTabBar: UITabBarController,
 
     private func ganNutMoMenu(cho vc: UIViewController) {
         let maDinhDanh = "NUT_MO_MENU_TRAI"
+        let tenIcon = KhoDuLieu.dungChung.caiDat.giaoDienKinh ? "square.grid.2x2" : "line.3.horizontal"
+        let cauHinhIcon = UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
+        let anhIcon = UIImage(systemName: tenIcon, withConfiguration: cauHinhIcon)
+
         var danhSachTrai = vc.navigationItem.leftBarButtonItems ?? []
-        if danhSachTrai.contains(where: { $0.accessibilityIdentifier == maDinhDanh }) {
+        if let daCo = danhSachTrai.first(where: { $0.accessibilityIdentifier == maDinhDanh }) {
+            daCo.image = anhIcon
             return
         }
 
-        let cauHinhIcon = UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
         let nutMenu = UIBarButtonItem(
-            image: UIImage(systemName: "line.3.horizontal", withConfiguration: cauHinhIcon),
+            image: anhIcon,
             style: .plain,
             target: self,
-            action: #selector(moMenuTrai)
+            action: #selector(bamNutMenuGoc)
         )
         nutMenu.accessibilityIdentifier = maDinhDanh
         danhSachTrai.insert(nutMenu, at: 0)
         vc.navigationItem.leftBarButtonItems = danhSachTrai
+    }
+
+    private func capNhatBieuTuongNutMenuTatCaTab() {
+        for nav in boNhoTab.values {
+            if let root = nav.viewControllers.first {
+                ganNutMoMenu(cho: root)
+            }
+        }
     }
 
     func navigationController(
@@ -590,6 +687,8 @@ final class ManHinhGocTabBar: UITabBarController,
         }
 
         bangMenu.reloadData()
+        let loaiHienTai = selectedViewController.flatMap { xacDinhLoaiTab(cua: $0) }
+        manHinhKinh.capNhat(danhSach: tabHienThi, dangChon: loaiHienTai)
     }
 
     // MARK: - UITableViewDataSource & UITableViewDelegate cho Menu bên trái

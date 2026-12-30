@@ -1386,6 +1386,7 @@ struct TrangThaiTab: Codable, Hashable {
 
 struct CaiDatUngDung: Codable {
     var giaoDienToi: Bool = false
+    var giaoDienKinh: Bool = false
     var trangThaiTab: TrangThaiTab = TrangThaiTab()
     var thuTuTab: [String] = LoaiTabUngDung.thuTuMacDinhChuoi
 
@@ -1462,7 +1463,7 @@ struct CaiDatUngDung: Codable {
     init() {}
 
     enum CodingKeys: String, CodingKey {
-        case giaoDienToi, trangThaiTab, thuTuTab, ngayBatDauChuKy, daChonNgayBatDau, chuKyLamViec
+        case giaoDienToi, giaoDienKinh, trangThaiTab, thuTuTab, ngayBatDauChuKy, daChonNgayBatDau, chuKyLamViec
         case batThongBao, gioCaNgay, gioCaDem, gioNgayNghi, gioBinhThuong
         case batThongBaoThucDon
         case gioThongBaoThucDonSang, gioThongBaoThucDonTrua, gioThongBaoThucDonChieu, gioThongBaoThucDonDem
@@ -1476,6 +1477,7 @@ struct CaiDatUngDung: Codable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.giaoDienToi = (try? c.decodeIfPresent(Bool.self, forKey: .giaoDienToi)) ?? false
+        self.giaoDienKinh = (try? c.decodeIfPresent(Bool.self, forKey: .giaoDienKinh)) ?? false
         self.trangThaiTab = (try? c.decodeIfPresent(TrangThaiTab.self, forKey: .trangThaiTab)) ?? TrangThaiTab()
         if let daLuuUD = UserDefaults.standard.stringArray(forKey: "SAVED_TAB_ORDER_V1"), !daLuuUD.isEmpty {
             self.thuTuTab = Self.chuanHoaDanhSachTab(daLuuUD).map(\.rawValue)
@@ -1517,6 +1519,7 @@ struct CaiDatUngDung: Codable {
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(giaoDienToi, forKey: .giaoDienToi)
+        try c.encode(giaoDienKinh, forKey: .giaoDienKinh)
         try c.encode(trangThaiTab, forKey: .trangThaiTab)
         try c.encode(Self.chuanHoaDanhSachTab(thuTuTab).map(\.rawValue), forKey: .thuTuTab)
         try c.encode(ngayBatDauChuKy, forKey: .ngayBatDauChuKy)
@@ -1635,6 +1638,7 @@ final class ThuMucDuLieu {
     let tepLenhSanXuat: URL
     let tepBaoCao: URL
     let tepSuKienNam: URL
+    let tepHinhNenKinh: URL
 
     private let maHoa: JSONEncoder = {
         let bo = JSONEncoder()
@@ -1669,6 +1673,7 @@ final class ThuMucDuLieu {
         tepLenhSanXuat = thuMuc.appendingPathComponent("lenh-san-xuat.json")
         tepBaoCao = thuMuc.appendingPathComponent("bao-cao-tbm.json")
         tepSuKienNam = thuMuc.appendingPathComponent("su-kien-nam.json")
+        tepHinhNenKinh = thuMuc.appendingPathComponent("hinh-nen-kinh.jpg")
 
         try? FileManager.default.createDirectory(at: thuMuc, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(at: thuMucAnhCache, withIntermediateDirectories: true)

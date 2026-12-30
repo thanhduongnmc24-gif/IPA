@@ -678,6 +678,7 @@ final class DichVuSupabase {
             "SU_KIEN_NAM_NOTIF_ENABLED": kho.caiDat.batThongBaoSuKienNam,
             "SU_KIEN_NAM_NOTIF_TIME": ISO8601DateFormatter().string(from: kho.caiDat.gioThongBaoSuKienNam),
             "TAB_ORDER": kho.caiDat.thuTuTab,
+            "GLASS_UI_ENABLED": kho.caiDat.giaoDienKinh,
             "QUICK_NOTES": notesArr,
             "CALENDAR_NOTES": calDict,
             "USER_REMINDERS": remArr,
@@ -889,6 +890,9 @@ final class DichVuSupabase {
                       let tabOrd = tm.giaiMaDuLieu([String].self, tu: dTab), !tabOrd.isEmpty {
                 cd.thuTuTab = CaiDatUngDung.chuanHoaDanhSachTab(tabOrd).map(\.rawValue)
             }
+        }
+        if let glassUI = backup["GLASS_UI_ENABLED"] as? Bool {
+            cd.giaoDienKinh = glassUI
         }
         if let menuNotif = backup["MENU_NOTIF_ENABLED"] as? Bool {
             cd.batThongBaoThucDon = menuNotif
