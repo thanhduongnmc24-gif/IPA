@@ -1,22 +1,130 @@
 import UIKit
 
+// MARK: - Bảng màu Công Nghiệp Hiện Đại cho Xưởng Cán (Hỗ trợ Light & Dark Mode)
+
+private struct MauXuongCan {
+    let toi: Bool
+
+    var nen: UIColor {
+        toi ? UIColor(red: 0.059, green: 0.090, blue: 0.165, alpha: 1) // #0F172A
+            : UIColor(red: 0.957, green: 0.965, blue: 0.976, alpha: 1) // #F4F6F9
+    }
+    var the: UIColor {
+        toi ? UIColor(red: 0.118, green: 0.161, blue: 0.231, alpha: 1) // #1E293B
+            : .white
+    }
+    var oPhu: UIColor {
+        toi ? UIColor(red: 0.086, green: 0.122, blue: 0.192, alpha: 1)
+            : UIColor(red: 0.957, green: 0.965, blue: 0.976, alpha: 1)
+    }
+    var vien: UIColor {
+        toi ? UIColor(red: 0.200, green: 0.255, blue: 0.333, alpha: 0.9) // #334155
+            : UIColor(red: 0.886, green: 0.910, blue: 0.941, alpha: 1)   // #E2E8F0
+    }
+    var chuChinh: UIColor {
+        toi ? UIColor(red: 0.973, green: 0.980, blue: 0.988, alpha: 1) // #F8FAFC
+            : UIColor(red: 0.059, green: 0.090, blue: 0.165, alpha: 1) // #0F172A
+    }
+    var chuPhu: UIColor {
+        toi ? UIColor(red: 0.580, green: 0.639, blue: 0.722, alpha: 1) // #94A3B8
+            : UIColor(red: 0.392, green: 0.455, blue: 0.545, alpha: 1) // #64748B
+    }
+    var forge: UIColor {
+        toi ? UIColor(red: 0.976, green: 0.451, blue: 0.086, alpha: 1) // #F97316
+            : UIColor(red: 0.918, green: 0.345, blue: 0.047, alpha: 1) // #EA580C
+    }
+    var sky: UIColor {
+        toi ? UIColor(red: 0.220, green: 0.741, blue: 0.973, alpha: 1) // #38BDF8
+            : UIColor(red: 0.008, green: 0.518, blue: 0.780, alpha: 1) // #0284C7
+    }
+    var blue: UIColor {
+        toi ? UIColor(red: 0.376, green: 0.647, blue: 0.980, alpha: 1)
+            : UIColor(red: 0.145, green: 0.388, blue: 0.922, alpha: 1)
+    }
+    var cyan: UIColor {
+        toi ? UIColor(red: 0.133, green: 0.827, blue: 0.933, alpha: 1)
+            : UIColor(red: 0.055, green: 0.455, blue: 0.565, alpha: 1)
+    }
+    var purple: UIColor {
+        toi ? UIColor(red: 0.753, green: 0.518, blue: 0.988, alpha: 1)
+            : UIColor(red: 0.494, green: 0.133, blue: 0.808, alpha: 1)
+    }
+    var emerald: UIColor {
+        toi ? UIColor(red: 0.204, green: 0.827, blue: 0.600, alpha: 1)
+            : UIColor(red: 0.020, green: 0.588, blue: 0.412, alpha: 1)
+    }
+    var rose: UIColor {
+        toi ? UIColor(red: 0.984, green: 0.443, blue: 0.522, alpha: 1)
+            : UIColor(red: 0.863, green: 0.149, blue: 0.149, alpha: 1)
+    }
+    var chipActiveBg: UIColor {
+        toi ? UIColor(red: 0.973, green: 0.980, blue: 0.988, alpha: 1)
+            : UIColor(red: 0.059, green: 0.090, blue: 0.165, alpha: 1)
+    }
+    var chipActiveText: UIColor {
+        toi ? UIColor(red: 0.059, green: 0.090, blue: 0.165, alpha: 1) : .white
+    }
+}
+
+private enum CheDoXemXuongCan: String {
+    case the = "card"
+    case bang = "table"
+}
+
+// MARK: - Màn hình Xưởng Cán (Bảng Cán & Sự Cố)
+
 final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
     private let hienNutDongModal: Bool
     private var chiSoBang: Int = 0
     private var canSapXepKhiQuayLaiTab: Bool = false
     private var cacMaAnhDangTaiLenDrive: Set<String> = []
-
-    // Lưu vị trí ô ảnh đang chọn để nhận kết quả từ Camera / Thư viện ảnh
     private var oAnhDangChon: (idBang: String, idDong: String, idCot: String)?
 
-    // Giao diện siêu gọn: thanh ngang 30pt chứa danh sách bảng + ô tìm kiếm lọc cột đầu tiên + lưới bảng ngay bên dưới
+    private var cheDoXem: CheDoXemXuongCan = {
+        let raw = UserDefaults.standard.string(forKey: "xuongcan_che_do_xem") ?? "card"
+        return CheDoXemXuongCan(rawValue: raw) ?? .the
+    }()
+    private var tuKhoaCotDau: String = ""
+    private var chipLocDangChon: String = "Tất cả"
+
+    // Thanh chọn bảng (Sheet Tabs Bar)
+    private let thanhBangWrap = UIView()
     private let thanhChonBangCuon = UIScrollView()
     private let nganChonBang = UIStackView()
+    private let vachThanhBang = UIView()
+
+    // Khu vực Tìm kiếm + Nút chuyển Thẻ/Bảng + Quick Filter Chips
+    private let thanhLocWrap = UIView()
     private let oTimKiemCotDau = UITextField()
-    private var tuKhoaCotDau: String = ""
-    private let cuonNgangBang = UIScrollView()
+    private let khungChuyenCheDo = UIView()
+    private let nutCheDoThe = UIButton(type: .system)
+    private let nutCheDoBang = UIButton(type: .system)
+    private let cuonChipLoc = UIScrollView()
+    private let nganChipLoc = UIStackView()
+    private let vachThanhLoc = UIView()
+    private var rangBuocCaoChip: NSLayoutConstraint?
+
+    // Vùng nội dung Chế độ Thẻ
+    private let cuonThe = UIScrollView()
+    private let nganThe = UIStackView()
+
+    // Vùng nội dung Chế độ Bảng (2D Scroll)
     private let cuonDocBang = UIScrollView()
+    private let cuonNgangBang = UIScrollView()
     private let nganBangDuLieu = UIStackView()
+
+    // Nút đồng bộ quay mượt
+    private var nutDongBoCustom: UIButton?
+
+    // Toast nổi ở đáy
+    private let toastWrap = UIView()
+    private let toastIcon = UIImageView()
+    private let toastLabel = UILabel()
+    private var toastTimer: Timer?
+
+    private var mauHienTai: MauXuongCan {
+        MauXuongCan(toi: KhoDuLieu.dungChung.caiDat.giaoDienToi)
+    }
 
     init(hienNutDongModal: Bool = false) {
         self.hienNutDongModal = hienNutDongModal
@@ -30,44 +138,7 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
     override func viewDidLoad() {
         super.viewDidLoad()
         navigationItem.title = nil
-
-        if hienNutDongModal {
-            navigationItem.leftBarButtonItem = UIBarButtonItem(
-                title: "Đóng",
-                style: .done,
-                target: self,
-                action: #selector(dongModal)
-            )
-        } else {
-            let nutDongBo = UIBarButtonItem(
-                image: UIImage(systemName: "arrow.triangle.2.circlepath"),
-                style: .plain,
-                target: self,
-                action: #selector(dongBoThuCong)
-            )
-            navigationItem.leftBarButtonItem = nutDongBo
-        }
-
-        let nutMenu = UIBarButtonItem(
-            image: UIImage(systemName: "ellipsis.circle"),
-            style: .plain,
-            target: self,
-            action: #selector(moMenuTuyChonBang)
-        )
-        let nutThemDong = UIBarButtonItem(
-            title: "+Dòng",
-            style: .done,
-            target: self,
-            action: #selector(themDongMoi)
-        )
-        let nutThemCot = UIBarButtonItem(
-            title: "+Cột",
-            style: .plain,
-            target: self,
-            action: #selector(hienHopThoaiThemCot)
-        )
-        navigationItem.rightBarButtonItems = [nutMenu, nutThemDong, nutThemCot]
-
+        thietLapThanhDieuHuong()
         taoGiaoDien()
         napGiaoDien()
 
@@ -87,7 +158,6 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        // Kiểm tra nếu người dùng chuyển sang Tab khác (không phải đang mở hộp thoại nhập chữ hoặc chọn ảnh modal)
         let dangMoModal = (presentedViewController != nil) ||
             (navigationController?.presentedViewController != nil) ||
             (tabBarController?.presentedViewController != nil)
@@ -99,6 +169,7 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
 
     deinit {
         NotificationCenter.default.removeObserver(self)
+        toastTimer?.invalidate()
     }
 
     @objc private func dongModal() {
@@ -112,79 +183,289 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
         return ds[chiSoBang]
     }
 
+    // MARK: - Thanh điều hướng hiện đại (+Cột, +Dòng cam Forge, Menu ...)
+
+    private func thietLapThanhDieuHuong() {
+        let mau = mauHienTai
+
+        if hienNutDongModal {
+            navigationItem.leftBarButtonItem = UIBarButtonItem(
+                title: "Đóng",
+                style: .done,
+                target: self,
+                action: #selector(dongModal)
+            )
+        } else {
+            let bSync = UIButton(type: .system)
+            bSync.setImage(UIImage(systemName: "arrow.triangle.2.circlepath", withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)), for: .normal)
+            bSync.tintColor = mau.sky
+            bSync.backgroundColor = mau.sky.withAlphaComponent(mau.toi ? 0.14 : 0.08)
+            bSync.layer.cornerRadius = 10
+            bSync.frame = CGRect(x: 0, y: 0, width: 34, height: 34)
+            bSync.addTarget(self, action: #selector(dongBoThuCong), for: .touchUpInside)
+            nutDongBoCustom = bSync
+            navigationItem.leftBarButtonItem = UIBarButtonItem(customView: bSync)
+        }
+
+        let bMenu = UIButton(type: .system)
+        bMenu.setImage(UIImage(systemName: "ellipsis", withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .bold)), for: .normal)
+        bMenu.tintColor = mau.chuChinh
+        bMenu.backgroundColor = mau.the
+        bMenu.layer.cornerRadius = 10
+        bMenu.layer.borderWidth = 1
+        bMenu.layer.borderColor = mau.vien.cgColor
+        bMenu.frame = CGRect(x: 0, y: 0, width: 34, height: 34)
+        bMenu.addTarget(self, action: #selector(moMenuTuyChonBang), for: .touchUpInside)
+
+        let bThemDong = UIButton(type: .system)
+        var cfgDong = UIButton.Configuration.filled()
+        cfgDong.title = "Dòng"
+        cfgDong.image = UIImage(systemName: "plus", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .bold))
+        cfgDong.imagePadding = 4
+        cfgDong.baseBackgroundColor = mau.forge
+        cfgDong.baseForegroundColor = .white
+        cfgDong.cornerStyle = .medium
+        cfgDong.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 11)
+        cfgDong.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { inc in
+            var out = inc
+            out.font = UIFont.systemFont(ofSize: 12.5, weight: .bold)
+            return out
+        }
+        bThemDong.configuration = cfgDong
+        bThemDong.addTarget(self, action: #selector(moHopThoaiThemDongMoi), for: .touchUpInside)
+
+        let bThemCot = UIButton(type: .system)
+        var cfgCot = UIButton.Configuration.plain()
+        cfgCot.title = "+ Cột"
+        cfgCot.baseForegroundColor = mau.chuChinh
+        cfgCot.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 9, bottom: 6, trailing: 9)
+        cfgCot.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { inc in
+            var out = inc
+            out.font = UIFont.systemFont(ofSize: 12.5, weight: .semibold)
+            return out
+        }
+        bThemCot.configuration = cfgCot
+        bThemCot.backgroundColor = mau.oPhu
+        bThemCot.layer.cornerRadius = 10
+        bThemCot.layer.borderWidth = 1
+        bThemCot.layer.borderColor = mau.vien.cgColor
+        bThemCot.addTarget(self, action: #selector(hienHopThoaiThemCot), for: .touchUpInside)
+
+        navigationItem.rightBarButtonItems = [
+            UIBarButtonItem(customView: bMenu),
+            UIBarButtonItem(customView: bThemDong),
+            UIBarButtonItem(customView: bThemCot)
+        ]
+    }
+
+    // MARK: - Dựng khung giao diện chính
+
     private func taoGiaoDien() {
-        // Thanh chọn bảng ngang siêu gọn (cao 30pt)
+        // 1. Thanh chọn bảng (Sheet Tabs Bar)
+        thanhBangWrap.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(thanhBangWrap)
+
         thanhChonBangCuon.showsHorizontalScrollIndicator = false
         thanhChonBangCuon.translatesAutoresizingMaskIntoConstraints = false
+        thanhBangWrap.addSubview(thanhChonBangCuon)
 
         nganChonBang.axis = .horizontal
-        nganChonBang.spacing = 6
+        nganChonBang.spacing = 8
         nganChonBang.alignment = .center
         nganChonBang.translatesAutoresizingMaskIntoConstraints = false
         thanhChonBangCuon.addSubview(nganChonBang)
 
-        // Ô tìm kiếm lọc trực tiếp theo cột đầu tiên khi đang gõ
+        vachThanhBang.translatesAutoresizingMaskIntoConstraints = false
+        thanhBangWrap.addSubview(vachThanhBang)
+
+        // 2. Thanh tìm kiếm + Chuyển chế độ Thẻ/Bảng + Quick Filter Chips
+        thanhLocWrap.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(thanhLocWrap)
+
         oTimKiemCotDau.borderStyle = .none
-        oTimKiemCotDau.layer.cornerRadius = 8
+        oTimKiemCotDau.layer.cornerRadius = 12
         oTimKiemCotDau.layer.borderWidth = 1
-        oTimKiemCotDau.font = .systemFont(ofSize: 13)
+        oTimKiemCotDau.font = .systemFont(ofSize: 13.5, weight: .medium)
         oTimKiemCotDau.clearButtonMode = .whileEditing
         oTimKiemCotDau.returnKeyType = .done
         oTimKiemCotDau.autocorrectionType = .no
         oTimKiemCotDau.autocapitalizationType = .none
         oTimKiemCotDau.translatesAutoresizingMaskIntoConstraints = false
 
-        let khungIconTim = UIView(frame: CGRect(x: 0, y: 0, width: 28, height: 32))
+        let khungIconTim = UIView(frame: CGRect(x: 0, y: 0, width: 34, height: 38))
         let iconTim = UIImageView(image: UIImage(systemName: "magnifyingglass"))
         iconTim.tintColor = .secondaryLabel
         iconTim.contentMode = .scaleAspectFit
-        iconTim.frame = CGRect(x: 8, y: 8, width: 15, height: 15)
+        iconTim.frame = CGRect(x: 11, y: 11, width: 16, height: 16)
         khungIconTim.addSubview(iconTim)
         oTimKiemCotDau.leftView = khungIconTim
         oTimKiemCotDau.leftViewMode = .always
         oTimKiemCotDau.addTarget(self, action: #selector(khiThayDoiTimKiemCotDau), for: .editingChanged)
         oTimKiemCotDau.addTarget(self, action: #selector(anBanPhimTimKiem), for: .editingDidEndOnExit)
 
-        // Khung bảng cuộn 2 chiều (Ngang + Dọc) đặt sát ngay dưới ô tìm kiếm
+        khungChuyenCheDo.layer.cornerRadius = 12
+        khungChuyenCheDo.layer.borderWidth = 1
+        khungChuyenCheDo.translatesAutoresizingMaskIntoConstraints = false
+
+        nutCheDoThe.setImage(UIImage(systemName: "square.grid.2x2", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)), for: .normal)
+        nutCheDoThe.layer.cornerRadius = 9
+        nutCheDoThe.addTarget(self, action: #selector(chonCheDoThe), for: .touchUpInside)
+
+        nutCheDoBang.setImage(UIImage(systemName: "tablecells", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)), for: .normal)
+        nutCheDoBang.layer.cornerRadius = 9
+        nutCheDoBang.addTarget(self, action: #selector(chonCheDoBang), for: .touchUpInside)
+
+        let nganCheDo = UIStackView(arrangedSubviews: [nutCheDoThe, nutCheDoBang])
+        nganCheDo.distribution = .fillEqually
+        nganCheDo.spacing = 3
+        nganCheDo.translatesAutoresizingMaskIntoConstraints = false
+        khungChuyenCheDo.addSubview(nganCheDo)
+
+        let hangTim = UIStackView(arrangedSubviews: [oTimKiemCotDau, khungChuyenCheDo])
+        hangTim.axis = .horizontal
+        hangTim.spacing = 8
+        hangTim.alignment = .fill
+        hangTim.translatesAutoresizingMaskIntoConstraints = false
+        thanhLocWrap.addSubview(hangTim)
+
+        cuonChipLoc.showsHorizontalScrollIndicator = false
+        cuonChipLoc.translatesAutoresizingMaskIntoConstraints = false
+        thanhLocWrap.addSubview(cuonChipLoc)
+
+        nganChipLoc.axis = .horizontal
+        nganChipLoc.spacing = 6
+        nganChipLoc.alignment = .center
+        nganChipLoc.translatesAutoresizingMaskIntoConstraints = false
+        cuonChipLoc.addSubview(nganChipLoc)
+
+        vachThanhLoc.translatesAutoresizingMaskIntoConstraints = false
+        thanhLocWrap.addSubview(vachThanhLoc)
+
+        // 3. Nội dung Chế độ Thẻ
+        cuonThe.alwaysBounceVertical = true
+        cuonThe.keyboardDismissMode = .onDrag
+        cuonThe.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(cuonThe)
+
+        nganThe.axis = .vertical
+        nganThe.spacing = 12
+        nganThe.translatesAutoresizingMaskIntoConstraints = false
+        cuonThe.addSubview(nganThe)
+
+        // 4. Nội dung Chế độ Bảng (2D Scroll)
         cuonDocBang.alwaysBounceVertical = true
         cuonDocBang.keyboardDismissMode = .onDrag
         cuonDocBang.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(cuonDocBang)
 
         cuonNgangBang.showsHorizontalScrollIndicator = true
         cuonNgangBang.alwaysBounceHorizontal = false
         cuonNgangBang.translatesAutoresizingMaskIntoConstraints = false
+        cuonDocBang.addSubview(cuonNgangBang)
 
         nganBangDuLieu.axis = .vertical
         nganBangDuLieu.spacing = 0
         nganBangDuLieu.translatesAutoresizingMaskIntoConstraints = false
-
-        view.addSubview(thanhChonBangCuon)
-        view.addSubview(oTimKiemCotDau)
-        view.addSubview(cuonDocBang)
-        cuonDocBang.addSubview(cuonNgangBang)
         cuonNgangBang.addSubview(nganBangDuLieu)
 
+        // 5. Toast nổi
+        toastWrap.layer.cornerRadius = 18
+        toastWrap.layer.shadowColor = UIColor.black.cgColor
+        toastWrap.layer.shadowOpacity = 0.22
+        toastWrap.layer.shadowRadius = 12
+        toastWrap.layer.shadowOffset = CGSize(width: 0, height: 6)
+        toastWrap.alpha = 0
+        toastWrap.transform = CGAffineTransform(translationX: 0, y: 14)
+        toastWrap.isUserInteractionEnabled = false
+        toastWrap.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(toastWrap)
+
+        toastIcon.image = UIImage(systemName: "checkmark.circle.fill")
+        toastIcon.contentMode = .scaleAspectFit
+        toastIcon.translatesAutoresizingMaskIntoConstraints = false
+
+        toastLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        toastLabel.numberOfLines = 2
+        toastLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        let nganToast = UIStackView(arrangedSubviews: [toastIcon, toastLabel])
+        nganToast.axis = .horizontal
+        nganToast.spacing = 8
+        nganToast.alignment = .center
+        nganToast.translatesAutoresizingMaskIntoConstraints = false
+        toastWrap.addSubview(nganToast)
+
+        let caoChip = cuonChipLoc.heightAnchor.constraint(equalToConstant: 32)
+        rangBuocCaoChip = caoChip
+
         NSLayoutConstraint.activate([
-            thanhChonBangCuon.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 2),
-            thanhChonBangCuon.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
-            thanhChonBangCuon.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
-            thanhChonBangCuon.heightAnchor.constraint(equalToConstant: 30),
+            thanhBangWrap.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            thanhBangWrap.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            thanhBangWrap.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            thanhBangWrap.heightAnchor.constraint(equalToConstant: 48),
+
+            thanhChonBangCuon.topAnchor.constraint(equalTo: thanhBangWrap.topAnchor),
+            thanhChonBangCuon.bottomAnchor.constraint(equalTo: thanhBangWrap.bottomAnchor, constant: -1),
+            thanhChonBangCuon.leadingAnchor.constraint(equalTo: thanhBangWrap.leadingAnchor),
+            thanhChonBangCuon.trailingAnchor.constraint(equalTo: thanhBangWrap.trailingAnchor),
 
             nganChonBang.topAnchor.constraint(equalTo: thanhChonBangCuon.contentLayoutGuide.topAnchor),
             nganChonBang.bottomAnchor.constraint(equalTo: thanhChonBangCuon.contentLayoutGuide.bottomAnchor),
-            nganChonBang.leadingAnchor.constraint(equalTo: thanhChonBangCuon.contentLayoutGuide.leadingAnchor),
-            nganChonBang.trailingAnchor.constraint(equalTo: thanhChonBangCuon.contentLayoutGuide.trailingAnchor),
+            nganChonBang.leadingAnchor.constraint(equalTo: thanhChonBangCuon.contentLayoutGuide.leadingAnchor, constant: 14),
+            nganChonBang.trailingAnchor.constraint(equalTo: thanhChonBangCuon.contentLayoutGuide.trailingAnchor, constant: -14),
             nganChonBang.heightAnchor.constraint(equalTo: thanhChonBangCuon.frameLayoutGuide.heightAnchor),
 
-            oTimKiemCotDau.topAnchor.constraint(equalTo: thanhChonBangCuon.bottomAnchor, constant: 4),
-            oTimKiemCotDau.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
-            oTimKiemCotDau.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
-            oTimKiemCotDau.heightAnchor.constraint(equalToConstant: 32),
+            vachThanhBang.leadingAnchor.constraint(equalTo: thanhBangWrap.leadingAnchor),
+            vachThanhBang.trailingAnchor.constraint(equalTo: thanhBangWrap.trailingAnchor),
+            vachThanhBang.bottomAnchor.constraint(equalTo: thanhBangWrap.bottomAnchor),
+            vachThanhBang.heightAnchor.constraint(equalToConstant: 0.7),
 
-            cuonDocBang.topAnchor.constraint(equalTo: oTimKiemCotDau.bottomAnchor, constant: 4),
-            cuonDocBang.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 6),
-            cuonDocBang.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -6),
-            cuonDocBang.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -2),
+            thanhLocWrap.topAnchor.constraint(equalTo: thanhBangWrap.bottomAnchor),
+            thanhLocWrap.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            thanhLocWrap.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+
+            hangTim.topAnchor.constraint(equalTo: thanhLocWrap.topAnchor, constant: 10),
+            hangTim.leadingAnchor.constraint(equalTo: thanhLocWrap.leadingAnchor, constant: 14),
+            hangTim.trailingAnchor.constraint(equalTo: thanhLocWrap.trailingAnchor, constant: -14),
+            hangTim.heightAnchor.constraint(equalToConstant: 40),
+
+            khungChuyenCheDo.widthAnchor.constraint(equalToConstant: 82),
+            nganCheDo.topAnchor.constraint(equalTo: khungChuyenCheDo.topAnchor, constant: 3),
+            nganCheDo.bottomAnchor.constraint(equalTo: khungChuyenCheDo.bottomAnchor, constant: -3),
+            nganCheDo.leadingAnchor.constraint(equalTo: khungChuyenCheDo.leadingAnchor, constant: 3),
+            nganCheDo.trailingAnchor.constraint(equalTo: khungChuyenCheDo.trailingAnchor, constant: -3),
+
+            cuonChipLoc.topAnchor.constraint(equalTo: hangTim.bottomAnchor, constant: 8),
+            cuonChipLoc.leadingAnchor.constraint(equalTo: thanhLocWrap.leadingAnchor),
+            cuonChipLoc.trailingAnchor.constraint(equalTo: thanhLocWrap.trailingAnchor),
+            cuonChipLoc.bottomAnchor.constraint(equalTo: thanhLocWrap.bottomAnchor, constant: -8),
+            caoChip,
+
+            nganChipLoc.topAnchor.constraint(equalTo: cuonChipLoc.contentLayoutGuide.topAnchor),
+            nganChipLoc.bottomAnchor.constraint(equalTo: cuonChipLoc.contentLayoutGuide.bottomAnchor),
+            nganChipLoc.leadingAnchor.constraint(equalTo: cuonChipLoc.contentLayoutGuide.leadingAnchor, constant: 14),
+            nganChipLoc.trailingAnchor.constraint(equalTo: cuonChipLoc.contentLayoutGuide.trailingAnchor, constant: -14),
+            nganChipLoc.heightAnchor.constraint(equalTo: cuonChipLoc.frameLayoutGuide.heightAnchor),
+
+            vachThanhLoc.leadingAnchor.constraint(equalTo: thanhLocWrap.leadingAnchor),
+            vachThanhLoc.trailingAnchor.constraint(equalTo: thanhLocWrap.trailingAnchor),
+            vachThanhLoc.bottomAnchor.constraint(equalTo: thanhLocWrap.bottomAnchor),
+            vachThanhLoc.heightAnchor.constraint(equalToConstant: 0.7),
+
+            cuonThe.topAnchor.constraint(equalTo: thanhLocWrap.bottomAnchor),
+            cuonThe.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            cuonThe.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            cuonThe.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+
+            nganThe.topAnchor.constraint(equalTo: cuonThe.contentLayoutGuide.topAnchor, constant: 12),
+            nganThe.bottomAnchor.constraint(equalTo: cuonThe.contentLayoutGuide.bottomAnchor, constant: -32),
+            nganThe.leadingAnchor.constraint(equalTo: cuonThe.frameLayoutGuide.leadingAnchor, constant: 14),
+            nganThe.trailingAnchor.constraint(equalTo: cuonThe.frameLayoutGuide.trailingAnchor, constant: -14),
+
+            cuonDocBang.topAnchor.constraint(equalTo: thanhLocWrap.bottomAnchor),
+            cuonDocBang.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            cuonDocBang.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            cuonDocBang.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
 
             cuonNgangBang.topAnchor.constraint(equalTo: cuonDocBang.contentLayoutGuide.topAnchor),
             cuonNgangBang.bottomAnchor.constraint(equalTo: cuonDocBang.contentLayoutGuide.bottomAnchor),
@@ -195,14 +476,51 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
             nganBangDuLieu.topAnchor.constraint(equalTo: cuonNgangBang.contentLayoutGuide.topAnchor),
             nganBangDuLieu.bottomAnchor.constraint(equalTo: cuonNgangBang.contentLayoutGuide.bottomAnchor),
             nganBangDuLieu.leadingAnchor.constraint(equalTo: cuonNgangBang.contentLayoutGuide.leadingAnchor),
-            nganBangDuLieu.trailingAnchor.constraint(equalTo: cuonNgangBang.contentLayoutGuide.trailingAnchor)
+            nganBangDuLieu.trailingAnchor.constraint(equalTo: cuonNgangBang.contentLayoutGuide.trailingAnchor),
+
+            toastWrap.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -14),
+            toastWrap.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            toastWrap.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -32),
+            toastIcon.widthAnchor.constraint(equalToConstant: 18),
+            toastIcon.heightAnchor.constraint(equalToConstant: 18),
+            nganToast.topAnchor.constraint(equalTo: toastWrap.topAnchor, constant: 10),
+            nganToast.bottomAnchor.constraint(equalTo: toastWrap.bottomAnchor, constant: -10),
+            nganToast.leadingAnchor.constraint(equalTo: toastWrap.leadingAnchor, constant: 14),
+            nganToast.trailingAnchor.constraint(equalTo: toastWrap.trailingAnchor, constant: -14)
         ])
     }
 
-    @objc private func napGiaoDien() {
-        let mau = KhoDuLieu.dungChung.mauSac
-        view.backgroundColor = mau.bg
+    // MARK: - Nạp giao diện & Cập nhật trạng thái
 
+    @objc private func napGiaoDien() {
+        let mau = mauHienTai
+        view.backgroundColor = mau.nen
+        thanhBangWrap.backgroundColor = mau.the
+        vachThanhBang.backgroundColor = mau.vien
+        thanhLocWrap.backgroundColor = mau.nen
+        vachThanhLoc.backgroundColor = mau.vien.withAlphaComponent(0.7)
+
+        thietLapThanhDieuHuong()
+        veThanhChonBang(mau: mau)
+
+        oTimKiemCotDau.backgroundColor = mau.the
+        oTimKiemCotDau.textColor = mau.chuChinh
+        oTimKiemCotDau.layer.borderColor = mau.vien.cgColor
+        let tenCotDau = bangHienTai?.cot.sorted(by: { $0.thuTu < $1.thuTu }).first?.tenCot ?? "Sản phẩm"
+        oTimKiemCotDau.attributedPlaceholder = NSAttributedString(
+            string: "Lọc theo \(tenCotDau)...",
+            attributes: [.foregroundColor: mau.chuPhu.withAlphaComponent(0.75)]
+        )
+
+        khungChuyenCheDo.backgroundColor = mau.the
+        khungChuyenCheDo.layer.borderColor = mau.vien.cgColor
+        capNhatNutCheDoXem(mau: mau)
+
+        veChipLocNhanh(mau: mau)
+        veNoiDungChinh()
+    }
+
+    private func veThanhChonBang(mau: MauXuongCan) {
         nganChonBang.arrangedSubviews.forEach {
             nganChonBang.removeArrangedSubview($0)
             $0.removeFromSuperview()
@@ -210,336 +528,931 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
 
         let dsBang = KhoDuLieu.dungChung.danhSachBangXuongCan
         for (idx, bang) in dsBang.enumerated() {
-            let dangChon = (idx == chiSoBang)
-            let nut = UIButton(type: .system)
-            nut.setTitle("  \(bang.tenBang)  ", for: .normal)
-            nut.titleLabel?.font = .systemFont(ofSize: 12, weight: dangChon ? .bold : .medium)
-            nut.titleLabel?.numberOfLines = 1
-            nut.setTitleColor(dangChon ? .white : mau.text, for: .normal)
-            nut.backgroundColor = dangChon ? mau.xuongCanAccent : mau.iconBg
-            nut.layer.cornerRadius = 12
-            nut.layer.borderWidth = dangChon ? 0 : 1
-            nut.layer.borderColor = mau.border.cgColor
-            nut.heightAnchor.constraint(equalToConstant: 24).isActive = true
-            nut.addAction(UIAction { [weak self] _ in
+            let active = (idx == chiSoBang)
+            let pill = UIButton(type: .custom)
+            pill.backgroundColor = active ? mau.forge : mau.oPhu
+            pill.layer.cornerRadius = 16
+            pill.layer.borderWidth = active ? 0 : 1
+            pill.layer.borderColor = mau.vien.cgColor
+            pill.translatesAutoresizingMaskIntoConstraints = false
+            pill.heightAnchor.constraint(equalToConstant: 32).isActive = true
+
+            let lbTen = UILabel()
+            lbTen.text = bang.tenBang
+            lbTen.font = .systemFont(ofSize: 13, weight: .semibold)
+            lbTen.textColor = active ? .white : mau.chuPhu
+            lbTen.isUserInteractionEnabled = false
+
+            let lbSo = UILabel()
+            lbSo.text = "\(bang.dong.count)"
+            lbSo.font = .monospacedDigitSystemFont(ofSize: 11, weight: .bold)
+            lbSo.textColor = active ? .white : mau.chuPhu
+            lbSo.backgroundColor = active ? UIColor.white.withAlphaComponent(0.22) : mau.the
+            lbSo.textAlignment = .center
+            lbSo.layer.cornerRadius = 9
+            lbSo.clipsToBounds = true
+            lbSo.isUserInteractionEnabled = false
+            lbSo.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                lbSo.widthAnchor.constraint(greaterThanOrEqualToConstant: 20),
+                lbSo.heightAnchor.constraint(equalToConstant: 18)
+            ])
+
+            let st = UIStackView(arrangedSubviews: [lbTen, lbSo])
+            st.axis = .horizontal
+            st.spacing = 6
+            st.alignment = .center
+            st.isUserInteractionEnabled = false
+            st.translatesAutoresizingMaskIntoConstraints = false
+            pill.addSubview(st)
+            NSLayoutConstraint.activate([
+                st.topAnchor.constraint(equalTo: pill.topAnchor),
+                st.bottomAnchor.constraint(equalTo: pill.bottomAnchor),
+                st.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 12),
+                st.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -10)
+            ])
+
+            pill.addAction(UIAction { [weak self] _ in
                 self?.chiSoBang = idx
+                self?.chipLocDangChon = "Tất cả"
                 self?.napGiaoDien()
             }, for: .touchUpInside)
-            nganChonBang.addArrangedSubview(nut)
+            nganChonBang.addArrangedSubview(pill)
         }
 
-        let nutThemBangNhanh = UIButton(type: .system)
-        nutThemBangNhanh.setTitle(" + Bảng ", for: .normal)
-        nutThemBangNhanh.titleLabel?.font = .systemFont(ofSize: 11.5, weight: .semibold)
-        nutThemBangNhanh.setTitleColor(mau.primary, for: .normal)
-        nutThemBangNhanh.backgroundColor = mau.primary.withAlphaComponent(0.1)
-        nutThemBangNhanh.layer.cornerRadius = 12
-        nutThemBangNhanh.heightAnchor.constraint(equalToConstant: 24).isActive = true
-        nutThemBangNhanh.addTarget(self, action: #selector(hienHopThoaiThemBang), for: .touchUpInside)
-        nganChonBang.addArrangedSubview(nutThemBangNhanh)
+        let nutThemBang = UIButton(type: .system)
+        var cfg = UIButton.Configuration.plain()
+        cfg.title = "Bảng"
+        cfg.image = UIImage(systemName: "plus", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .bold))
+        cfg.imagePadding = 4
+        cfg.baseForegroundColor = mau.sky
+        cfg.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 11, bottom: 0, trailing: 11)
+        cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { inc in
+            var out = inc
+            out.font = UIFont.systemFont(ofSize: 12, weight: .semibold)
+            return out
+        }
+        nutThemBang.configuration = cfg
+        nutThemBang.backgroundColor = mau.sky.withAlphaComponent(mau.toi ? 0.16 : 0.10)
+        nutThemBang.layer.cornerRadius = 16
+        nutThemBang.layer.borderWidth = 1
+        nutThemBang.layer.borderColor = mau.sky.withAlphaComponent(0.30).cgColor
+        nutThemBang.heightAnchor.constraint(equalToConstant: 32).isActive = true
+        nutThemBang.addTarget(self, action: #selector(hienHopThoaiThemBang), for: .touchUpInside)
+        nganChonBang.addArrangedSubview(nutThemBang)
+    }
 
-        oTimKiemCotDau.backgroundColor = mau.card
-        oTimKiemCotDau.textColor = mau.text
-        oTimKiemCotDau.layer.borderColor = mau.border.cgColor
-        let tenCotDau = bangHienTai?.cot.sorted(by: { $0.thuTu < $1.thuTu }).first?.tenCot ?? "cột đầu tiên"
-        oTimKiemCotDau.attributedPlaceholder = NSAttributedString(
-            string: "Lọc theo \(tenCotDau)...",
-            attributes: [.foregroundColor: mau.subText]
-        )
+    private func capNhatNutCheDoXem(mau: MauXuongCan) {
+        let laThe = (cheDoXem == .the)
+        nutCheDoThe.backgroundColor = laThe ? mau.chipActiveBg : .clear
+        nutCheDoThe.tintColor = laThe ? mau.chipActiveText : mau.chuPhu
+        nutCheDoBang.backgroundColor = !laThe ? mau.chipActiveBg : .clear
+        nutCheDoBang.tintColor = !laThe ? mau.chipActiveText : mau.chuPhu
+    }
 
-        veLuoiBang()
+    @objc private func chonCheDoThe() {
+        cheDoXem = .the
+        UserDefaults.standard.set(cheDoXem.rawValue, forKey: "xuongcan_che_do_xem")
+        capNhatNutCheDoXem(mau: mauHienTai)
+        veNoiDungChinh()
+    }
+
+    @objc private func chonCheDoBang() {
+        cheDoXem = .bang
+        UserDefaults.standard.set(cheDoXem.rawValue, forKey: "xuongcan_che_do_xem")
+        capNhatNutCheDoXem(mau: mauHienTai)
+        veNoiDungChinh()
+    }
+
+    private func taoDanhSachChipLoc(bang: BangXuongCan) -> [String] {
+        guard let cotDau = bang.cot.sorted(by: { $0.thuTu < $1.thuTu }).first else { return [] }
+        var dem: [String: Int] = [:]
+        var thuTuXuatHien: [String] = []
+
+        for dong in bang.dong {
+            let text = (dong.giaTri[cotDau.id]?.vanBan ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            let tach = text.replacingOccurrences(of: "(", with: " ")
+                .replacingOccurrences(of: ")", with: " ")
+                .split(separator: " ")
+                .map { String($0).trimmingCharacters(in: .punctuationCharacters) }
+                .filter { $0.count >= 2 && $0.count <= 10 }
+            for token in tach.prefix(2) {
+                let key = token.uppercased()
+                if dem[key] == nil { thuTuXuatHien.append(token) }
+                dem[key, default: 0] += 1
+            }
+        }
+        guard !thuTuXuatHien.isEmpty else { return [] }
+        let chon = Array(thuTuXuatHien.prefix(8))
+        return ["Tất cả"] + chon
+    }
+
+    private func veChipLocNhanh(mau: MauXuongCan) {
+        nganChipLoc.arrangedSubviews.forEach {
+            nganChipLoc.removeArrangedSubview($0)
+            $0.removeFromSuperview()
+        }
+
+        guard let bang = bangHienTai else {
+            rangBuocCaoChip?.constant = 0
+            cuonChipLoc.isHidden = true
+            return
+        }
+        let chips = taoDanhSachChipLoc(bang: bang)
+        if chips.count <= 1 {
+            rangBuocCaoChip?.constant = 0
+            cuonChipLoc.isHidden = true
+            return
+        }
+        if !chips.contains(chipLocDangChon) {
+            chipLocDangChon = "Tất cả"
+        }
+
+        cuonChipLoc.isHidden = false
+        rangBuocCaoChip?.constant = 30
+        for chip in chips {
+            let active = (chip == chipLocDangChon)
+            let b = UIButton(type: .system)
+            b.setTitle(chip, for: .normal)
+            b.titleLabel?.font = .systemFont(ofSize: 12, weight: .semibold)
+            b.setTitleColor(active ? mau.chipActiveText : mau.chuPhu, for: .normal)
+            b.backgroundColor = active ? mau.chipActiveBg : mau.the
+            b.layer.cornerRadius = 9
+            b.layer.borderWidth = active ? 0 : 1
+            b.layer.borderColor = mau.vien.cgColor
+            b.contentEdgeInsets = UIEdgeInsets(top: 5, left: 11, bottom: 5, right: 11)
+            b.addAction(UIAction { [weak self] _ in
+                self?.chipLocDangChon = chip
+                self?.veChipLocNhanh(mau: self?.mauHienTai ?? mau)
+                self?.veNoiDungChinh()
+            }, for: .touchUpInside)
+            nganChipLoc.addArrangedSubview(b)
+        }
     }
 
     @objc private func khiThayDoiTimKiemCotDau() {
         tuKhoaCotDau = oTimKiemCotDau.text ?? ""
-        veLuoiBang()
+        veNoiDungChinh()
     }
 
     @objc private func anBanPhimTimKiem() {
         oTimKiemCotDau.resignFirstResponder()
     }
 
+    // MARK: - Lọc dòng & Điều phối Chế độ Thẻ / Chế độ Bảng
+
+    private func layCacDongDaLoc(bang: BangXuongCan) -> [(chiSoGoc: Int, dong: DongXuongCan)] {
+        let cacCot = bang.cot.sorted { $0.thuTu < $1.thuTu }
+        let cotDau = cacCot.first
+        let tk = tuKhoaCotDau.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tkKhongDau = BoDocTapTinThucDon.boDau(tk).lowercased()
+
+        var ketQua: [(chiSoGoc: Int, dong: DongXuongCan)] = []
+        for (idx, dong) in bang.dong.enumerated() {
+            let chuCotDau = (cotDau.flatMap { dong.giaTri[$0.id]?.vanBan } ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+
+            // Lọc chip nhanh theo cột đầu
+            if chipLocDangChon != "Tất cả" {
+                let khopChip = chuCotDau.localizedCaseInsensitiveContains(chipLocDangChon)
+                if !khopChip { continue }
+            }
+
+            // Lọc ô tìm kiếm theo cột đầu và toàn bộ cột chữ
+            if !tk.isEmpty {
+                let tatCaChu = cacCot.filter { $0.loai == .chu }
+                    .compactMap { dong.giaTri[$0.id]?.vanBan }
+                    .joined(separator: " ")
+                let khop = tatCaChu.localizedCaseInsensitiveContains(tk) ||
+                    BoDocTapTinThucDon.boDau(tatCaChu).lowercased().contains(tkKhongDau)
+                if !khop { continue }
+            }
+
+            ketQua.append((idx, dong))
+        }
+        return ketQua
+    }
+
+    private func veNoiDungChinh() {
+        cuonThe.isHidden = (cheDoXem != .the)
+        cuonDocBang.isHidden = (cheDoXem != .bang)
+
+        if cheDoXem == .the {
+            veDanhSachThe()
+        } else {
+            veLuoiBang()
+        }
+    }
+
+    // MARK: - CHẾ ĐỘ THẺ (Card View Công Nghiệp)
+
+    private func veDanhSachThe() {
+        let mau = mauHienTai
+        nganThe.arrangedSubviews.forEach {
+            nganThe.removeArrangedSubview($0)
+            $0.removeFromSuperview()
+        }
+
+        guard let bang = bangHienTai else { return }
+        let dsDong = layCacDongDaLoc(bang: bang)
+
+        if dsDong.isEmpty {
+            nganThe.addArrangedSubview(taoTrangThaiTrong(
+                tieuDe: bang.dong.isEmpty ? "Chưa có dòng nào" : "Không tìm thấy dòng nào",
+                moTa: bang.dong.isEmpty
+                    ? "Bấm nút + Dòng màu cam ở góc trên phải để thêm thông số mới."
+                    : "Thử thay đổi từ khóa tìm kiếm hoặc chọn chip Tất cả.",
+                mau: mau
+            ))
+            return
+        }
+
+        let cacCot = bang.cot.sorted { $0.thuTu < $1.thuTu }
+        for muc in dsDong {
+            let the = taoTheDong(bang: bang, cacCot: cacCot, dong: muc.dong, soThuTu: muc.chiSoGoc + 1, mau: mau)
+            nganThe.addArrangedSubview(the)
+        }
+    }
+
+    private func tachTenVaGhiChuNgoac(_ chuoi: String) -> (chinh: String, ngoac: String?) {
+        let s = chuoi.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let mo = s.lastIndex(of: "("),
+              let dong = s.lastIndex(of: ")"),
+              mo < dong,
+              dong == s.index(before: s.endIndex) else {
+            return (s, nil)
+        }
+        let chinh = String(s[..<mo]).trimmingCharacters(in: .whitespaces)
+        let trong = String(s[s.index(after: mo)..<dong]).trimmingCharacters(in: .whitespaces)
+        return (chinh.isEmpty ? s : chinh, trong.isEmpty ? nil : trong)
+    }
+
+    private func phanTichThongSo3O(cacCotChuPhu: [CotXuongCan], dong: DongXuongCan) -> [(tieuDe: String, giaTri: String, icon: String, mauLoai: Int)] {
+        // Trường hợp phổ biến trong Bảng Cán: 1 cột gộp "Master-Nước-Nhiệt" nhiều dòng hoặc ngăn bởi / | ,
+        if cacCotChuPhu.count == 1, let cot = cacCotChuPhu.first {
+            let raw = (dong.giaTri[cot.id]?.vanBan ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let tenLow = BoDocTapTinThucDon.boDau(cot.tenCot).lowercased()
+            let laCotThongSo = tenLow.contains("master") || tenLow.contains("nuoc") || tenLow.contains("nhiet")
+            if laCotThongSo {
+                var phan = raw.components(separatedBy: CharacterSet.newlines)
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }
+                if phan.count == 1 && raw.contains("/") {
+                    phan = raw.split(separator: "/").map { String($0).trimmingCharacters(in: .whitespaces) }
+                } else if phan.count == 1 && raw.contains("|") {
+                    phan = raw.split(separator: "|").map { String($0).trimmingCharacters(in: .whitespaces) }
+                }
+                if phan.count >= 2 {
+                    let v1 = phan[0]
+                    let v2 = phan.count > 1 ? phan[1] : "—"
+                    let v3 = phan.count > 2 ? phan[2] : "—"
+                    return [
+                        ("Master", v1, "gauge.with.dots.needle.67percent", 0),
+                        ("Nước", v2, "drop.fill", 1),
+                        ("Nhiệt", v3, "flame.fill", 2)
+                    ]
+                }
+            }
+            return [(cot.tenCot, raw.isEmpty ? "Nhập..." : raw, "slider.horizontal.3", 0)]
+        }
+
+        // Trường hợp có nhiều cột chữ tách riêng
+        var ketQua: [(String, String, String, Int)] = []
+        for (i, cot) in cacCotChuPhu.prefix(3).enumerated() {
+            let raw = (dong.giaTri[cot.id]?.vanBan ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let low = BoDocTapTinThucDon.boDau(cot.tenCot).lowercased()
+            let icon: String
+            let loai: Int
+            if low.contains("nuoc") || low.contains("ap") || low.contains("bar") {
+                icon = "drop.fill"; loai = 1
+            } else if low.contains("nhiet") || low.contains("lo") || low.contains("temp") {
+                icon = "flame.fill"; loai = 2
+            } else {
+                icon = (i == 0) ? "gauge.with.dots.needle.67percent" : (i == 1 ? "drop.fill" : "flame.fill")
+                loai = i % 3
+            }
+            ketQua.append((cot.tenCot, raw.isEmpty ? "—" : raw, icon, loai))
+        }
+        return ketQua
+    }
+
+    private func taoTheDong(bang: BangXuongCan, cacCot: [CotXuongCan], dong: DongXuongCan, soThuTu: Int, mau: MauXuongCan) -> UIView {
+        let the = UIView()
+        the.backgroundColor = mau.the
+        the.layer.cornerRadius = 18
+        the.layer.borderWidth = 1
+        the.layer.borderColor = mau.vien.cgColor
+        the.layer.shadowColor = UIColor.black.cgColor
+        the.layer.shadowOpacity = mau.toi ? 0.22 : 0.05
+        the.layer.shadowRadius = 10
+        the.layer.shadowOffset = CGSize(width: 0, height: 3)
+
+        let nganChinhThe = UIStackView()
+        nganChinhThe.axis = .vertical
+        nganChinhThe.spacing = 12
+        nganChinhThe.translatesAutoresizingMaskIntoConstraints = false
+        the.addSubview(nganChinhThe)
+
+        NSLayoutConstraint.activate([
+            nganChinhThe.topAnchor.constraint(equalTo: the.topAnchor, constant: 14),
+            nganChinhThe.bottomAnchor.constraint(equalTo: the.bottomAnchor, constant: -14),
+            nganChinhThe.leadingAnchor.constraint(equalTo: the.leadingAnchor, constant: 14),
+            nganChinhThe.trailingAnchor.constraint(equalTo: the.trailingAnchor, constant: -14)
+        ])
+
+        let cotDau = cacCot.first
+        let cacCotChuPhu = cacCot.dropFirst().filter { $0.loai == .chu }
+        let cacCotAnh = cacCot.filter { $0.loai == .anh }
+
+        // --- HÀNG TRÊN: #STT + Sản phẩm + Badge + Thời gian | Ảnh thu nhỏ (Hộp 1) ---
+        let tenRaw = (cotDau.flatMap { dong.giaTri[$0.id]?.vanBan } ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let (tenChinh, ghiChuNgoac) = tachTenVaGhiChuNgoac(tenRaw.isEmpty ? "Chưa nhập tên..." : tenRaw)
+
+        let badgeSTT = UILabel()
+        badgeSTT.text = "#\(soThuTu)"
+        badgeSTT.font = .monospacedDigitSystemFont(ofSize: 11, weight: .bold)
+        badgeSTT.textColor = mau.chuPhu
+        badgeSTT.backgroundColor = mau.oPhu
+        badgeSTT.layer.cornerRadius = 6
+        badgeSTT.layer.borderWidth = 1
+        badgeSTT.layer.borderColor = mau.vien.cgColor
+        badgeSTT.clipsToBounds = true
+        badgeSTT.textAlignment = .center
+        badgeSTT.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            badgeSTT.widthAnchor.constraint(greaterThanOrEqualToConstant: 26),
+            badgeSTT.heightAnchor.constraint(equalToConstant: 20)
+        ])
+
+        let lbTen = UILabel()
+        lbTen.text = tenChinh
+        lbTen.font = .systemFont(ofSize: 15.5, weight: .bold)
+        lbTen.textColor = tenRaw.isEmpty ? mau.chuPhu.withAlphaComponent(0.6) : mau.chuChinh
+        lbTen.numberOfLines = 2
+
+        let hangTieuDe = UIStackView(arrangedSubviews: [badgeSTT, lbTen])
+        hangTieuDe.axis = .horizontal
+        hangTieuDe.spacing = 7
+        hangTieuDe.alignment = .center
+
+        let cotTrai = UIStackView(arrangedSubviews: [hangTieuDe])
+        cotTrai.axis = .vertical
+        cotTrai.spacing = 5
+        cotTrai.alignment = .leading
+
+        if let ngoac = ghiChuNgoac {
+            let lbNgoac = UILabel()
+            lbNgoac.text = "  \(ngoac)  "
+            lbNgoac.font = .systemFont(ofSize: 11, weight: .semibold)
+            lbNgoac.textColor = mau.purple
+            lbNgoac.backgroundColor = mau.purple.withAlphaComponent(mau.toi ? 0.18 : 0.10)
+            lbNgoac.layer.cornerRadius = 6
+            lbNgoac.layer.borderWidth = 1
+            lbNgoac.layer.borderColor = mau.purple.withAlphaComponent(0.28).cgColor
+            lbNgoac.clipsToBounds = true
+            lbNgoac.heightAnchor.constraint(equalToConstant: 20).isActive = true
+            cotTrai.addArrangedSubview(lbNgoac)
+        }
+
+        let icGio = UIImageView(image: UIImage(systemName: "clock"))
+        icGio.tintColor = mau.chuPhu.withAlphaComponent(0.8)
+        icGio.contentMode = .scaleAspectFit
+        icGio.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            icGio.widthAnchor.constraint(equalToConstant: 12),
+            icGio.heightAnchor.constraint(equalToConstant: 12)
+        ])
+
+        let lbGio = UILabel()
+        lbGio.text = TienIchLich.dinhDangNgayGioXuongCan.string(from: dong.capNhatLuc)
+        lbGio.font = .monospacedDigitSystemFont(ofSize: 11.5, weight: .medium)
+        lbGio.textColor = mau.chuPhu
+
+        let hangGio = UIStackView(arrangedSubviews: [icGio, lbGio])
+        hangGio.axis = .horizontal
+        hangGio.spacing = 5
+        hangGio.alignment = .center
+        cotTrai.addArrangedSubview(hangGio)
+
+        let hangTren = UIStackView(arrangedSubviews: [cotTrai])
+        hangTren.axis = .horizontal
+        hangTren.spacing = 10
+        hangTren.alignment = .top
+
+        // Ảnh thu nhỏ cột ảnh đầu tiên (ví dụ Hộp 1)
+        if let cotAnhDau = cacCotAnh.first {
+            let khungThumb = taoThumbAnhThe(bang: bang, dong: dong, cot: cotAnhDau, mau: mau)
+            hangTren.addArrangedSubview(khungThumb)
+        }
+        nganChinhThe.addArrangedSubview(hangTren)
+
+        // --- LƯỚI THÔNG SỐ KỸ THUẬT (Master / Nước / Nhiệt) ---
+        if !cacCotChuPhu.isEmpty {
+            let cacMuc = phanTichThongSo3O(cacCotChuPhu: Array(cacCotChuPhu), dong: dong)
+            let hangThongSo = UIStackView()
+            hangThongSo.axis = .horizontal
+            hangThongSo.distribution = .fillEqually
+            hangThongSo.spacing = 8
+
+            for muc in cacMuc {
+                let mauNhan: UIColor = (muc.mauLoai == 0) ? mau.blue : (muc.mauLoai == 1 ? mau.cyan : mau.forge)
+                let o = taoOThongSo(tieuDe: muc.tieuDe, giaTri: muc.giaTri, icon: muc.icon, mauNhan: mauNhan, mau: mau)
+                hangThongSo.addArrangedSubview(o)
+            }
+            nganChinhThe.addArrangedSubview(hangThongSo)
+        }
+
+        // Các cột chữ mở rộng thêm (từ cột thứ 5 trở đi)
+        if cacCotChuPhu.count > 3 {
+            let hangThem = UIStackView()
+            hangThem.axis = .vertical
+            hangThem.spacing = 5
+            for cot in cacCotChuPhu.dropFirst(3) {
+                let val = (dong.giaTri[cot.id]?.vanBan ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let lb = UILabel()
+                let attr = NSMutableAttributedString(
+                    string: "\(cot.tenCot): ",
+                    attributes: [.font: UIFont.systemFont(ofSize: 11.5, weight: .semibold), .foregroundColor: mau.chuPhu]
+                )
+                attr.append(NSAttributedString(
+                    string: val.isEmpty ? "—" : val,
+                    attributes: [.font: UIFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: mau.chuChinh]
+                ))
+                lb.attributedText = attr
+                lb.numberOfLines = 2
+                hangThem.addArrangedSubview(lb)
+            }
+            nganChinhThe.addArrangedSubview(hangThem)
+        }
+
+        // Chạm vào thẻ mở chi tiết & sửa nhanh dòng
+        let nutMoChiTiet = UIButton(type: .custom)
+        nutMoChiTiet.translatesAutoresizingMaskIntoConstraints = false
+        the.insertSubview(nutMoChiTiet, at: 0)
+        NSLayoutConstraint.activate([
+            nutMoChiTiet.topAnchor.constraint(equalTo: the.topAnchor),
+            nutMoChiTiet.bottomAnchor.constraint(equalTo: the.bottomAnchor),
+            nutMoChiTiet.leadingAnchor.constraint(equalTo: the.leadingAnchor),
+            nutMoChiTiet.trailingAnchor.constraint(equalTo: the.trailingAnchor)
+        ])
+        nutMoChiTiet.addAction(UIAction { [weak self] _ in
+            self?.moChiTietDong(bang: bang, dong: dong, soThuTu: soThuTu)
+        }, for: .touchUpInside)
+
+        // Cho phép chạm vùng trên/dưới mở chi tiết mà không chặn nút ảnh
+        hangTren.isUserInteractionEnabled = true
+        cotTrai.isUserInteractionEnabled = false
+        nganChinhThe.arrangedSubviews.dropFirst().forEach { $0.isUserInteractionEnabled = false }
+
+        return the
+    }
+
+    private func taoThumbAnhThe(bang: BangXuongCan, dong: DongXuongCan, cot: CotXuongCan, mau: MauXuongCan) -> UIView {
+        let khung = UIView()
+        khung.layer.cornerRadius = 12
+        khung.clipsToBounds = true
+        khung.layer.borderWidth = 1
+        khung.layer.borderColor = mau.vien.cgColor
+        khung.backgroundColor = mau.oPhu
+        khung.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            khung.widthAnchor.constraint(equalToConstant: 86),
+            khung.heightAnchor.constraint(equalToConstant: 60)
+        ])
+
+        if let thongTinAnh = dong.giaTri[cot.id]?.anh {
+            let iv = UIImageView()
+            iv.contentMode = .scaleAspectFill
+            iv.clipsToBounds = true
+            iv.translatesAutoresizingMaskIntoConstraints = false
+            khung.addSubview(iv)
+
+            let badgeZoom = UIImageView(image: UIImage(systemName: "plus.magnifyingglass", withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .bold)))
+            badgeZoom.tintColor = .white
+            badgeZoom.backgroundColor = UIColor.black.withAlphaComponent(0.68)
+            badgeZoom.contentMode = .center
+            badgeZoom.layer.cornerRadius = 6
+            badgeZoom.clipsToBounds = true
+            badgeZoom.translatesAutoresizingMaskIntoConstraints = false
+            khung.addSubview(badgeZoom)
+
+            let dangTai = cacMaAnhDangTaiLenDrive.contains(thongTinAnh.maAnh)
+            let cham = UIView()
+            cham.layer.cornerRadius = 4
+            cham.backgroundColor = dangTai ? .systemCyan : (thongTinAnh.daTaiLenDrive ? mau.emerald : mau.forge)
+            cham.layer.borderWidth = 1.2
+            cham.layer.borderColor = UIColor.white.cgColor
+            cham.translatesAutoresizingMaskIntoConstraints = false
+            khung.addSubview(cham)
+
+            let nut = UIButton(type: .custom)
+            nut.translatesAutoresizingMaskIntoConstraints = false
+            khung.addSubview(nut)
+
+            NSLayoutConstraint.activate([
+                iv.topAnchor.constraint(equalTo: khung.topAnchor),
+                iv.bottomAnchor.constraint(equalTo: khung.bottomAnchor),
+                iv.leadingAnchor.constraint(equalTo: khung.leadingAnchor),
+                iv.trailingAnchor.constraint(equalTo: khung.trailingAnchor),
+
+                badgeZoom.trailingAnchor.constraint(equalTo: khung.trailingAnchor, constant: -4),
+                badgeZoom.bottomAnchor.constraint(equalTo: khung.bottomAnchor, constant: -4),
+                badgeZoom.widthAnchor.constraint(equalToConstant: 20),
+                badgeZoom.heightAnchor.constraint(equalToConstant: 20),
+
+                cham.leadingAnchor.constraint(equalTo: khung.leadingAnchor, constant: 5),
+                cham.topAnchor.constraint(equalTo: khung.topAnchor, constant: 5),
+                cham.widthAnchor.constraint(equalToConstant: 8),
+                cham.heightAnchor.constraint(equalToConstant: 8),
+
+                nut.topAnchor.constraint(equalTo: khung.topAnchor),
+                nut.bottomAnchor.constraint(equalTo: khung.bottomAnchor),
+                nut.leadingAnchor.constraint(equalTo: khung.leadingAnchor),
+                nut.trailingAnchor.constraint(equalTo: khung.trailingAnchor)
+            ])
+
+            BoNhoDemAnh.dungChung.taiAnh(thongTin: thongTinAnh) { [weak iv] anh in
+                iv?.image = anh ?? UIImage(systemName: "photo")
+            }
+
+            nut.addAction(UIAction { [weak self] _ in
+                let xemVC = ManHinhXemAnhToanManHinh(thongTinAnh: thongTinAnh, tieuDe: cot.tenCot)
+                let nav = UINavigationController(rootViewController: xemVC)
+                nav.modalPresentationStyle = .fullScreen
+                self?.present(nav, animated: true)
+            }, for: .touchUpInside)
+        } else {
+            let nutChup = UIButton(type: .system)
+            var cfg = UIButton.Configuration.plain()
+            cfg.image = UIImage(systemName: "camera.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold))
+            cfg.title = cot.tenCot
+            cfg.imagePlacement = .top
+            cfg.imagePadding = 3
+            cfg.baseForegroundColor = mau.chuPhu
+            cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { inc in
+                var out = inc
+                out.font = UIFont.systemFont(ofSize: 9.5, weight: .semibold)
+                return out
+            }
+            nutChup.configuration = cfg
+            nutChup.translatesAutoresizingMaskIntoConstraints = false
+            khung.addSubview(nutChup)
+            NSLayoutConstraint.activate([
+                nutChup.topAnchor.constraint(equalTo: khung.topAnchor),
+                nutChup.bottomAnchor.constraint(equalTo: khung.bottomAnchor),
+                nutChup.leadingAnchor.constraint(equalTo: khung.leadingAnchor),
+                nutChup.trailingAnchor.constraint(equalTo: khung.trailingAnchor)
+            ])
+            nutChup.addAction(UIAction { [weak self] _ in
+                self?.chonNguonAnh(idBang: bang.id, idDong: dong.id, idCot: cot.id)
+            }, for: .touchUpInside)
+        }
+
+        return khung
+    }
+
+    private func taoOThongSo(tieuDe: String, giaTri: String, icon: String, mauNhan: UIColor, mau: MauXuongCan) -> UIView {
+        let hop = UIView()
+        hop.backgroundColor = mauNhan.withAlphaComponent(mau.toi ? 0.14 : 0.08)
+        hop.layer.cornerRadius = 12
+        hop.layer.borderWidth = 1
+        hop.layer.borderColor = mauNhan.withAlphaComponent(mau.toi ? 0.28 : 0.18).cgColor
+
+        let ic = UIImageView(image: UIImage(systemName: icon))
+        ic.tintColor = mauNhan
+        ic.contentMode = .scaleAspectFit
+        ic.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            ic.widthAnchor.constraint(equalToConstant: 11),
+            ic.heightAnchor.constraint(equalToConstant: 11)
+        ])
+
+        let lbTD = UILabel()
+        lbTD.text = tieuDe.uppercased()
+        lbTD.font = .systemFont(ofSize: 9.5, weight: .bold)
+        lbTD.textColor = mauNhan
+        lbTD.lineBreakMode = .byTruncatingTail
+
+        let hangTD = UIStackView(arrangedSubviews: [ic, lbTD])
+        hangTD.axis = .horizontal
+        hangTD.spacing = 4
+        hangTD.alignment = .center
+
+        let lbVal = UILabel()
+        lbVal.text = giaTri
+        lbVal.font = .monospacedDigitSystemFont(ofSize: 13.5, weight: .bold)
+        lbVal.textColor = mau.chuChinh
+        lbVal.numberOfLines = 2
+        lbVal.adjustsFontSizeToFitWidth = true
+        lbVal.minimumScaleFactor = 0.8
+
+        let st = UIStackView(arrangedSubviews: [hangTD, lbVal])
+        st.axis = .vertical
+        st.spacing = 3
+        st.alignment = .leading
+        st.translatesAutoresizingMaskIntoConstraints = false
+        hop.addSubview(st)
+        NSLayoutConstraint.activate([
+            st.topAnchor.constraint(equalTo: hop.topAnchor, constant: 8),
+            st.bottomAnchor.constraint(equalTo: hop.bottomAnchor, constant: -8),
+            st.leadingAnchor.constraint(equalTo: hop.leadingAnchor, constant: 9),
+            st.trailingAnchor.constraint(equalTo: hop.trailingAnchor, constant: -8)
+        ])
+        return hop
+    }
+
+    private func taoTrangThaiTrong(tieuDe: String, moTa: String, mau: MauXuongCan) -> UIView {
+        let wrap = UIView()
+        let khungIc = UIView()
+        khungIc.backgroundColor = mau.the
+        khungIc.layer.cornerRadius = 16
+        khungIc.layer.borderWidth = 1
+        khungIc.layer.borderColor = mau.vien.cgColor
+        khungIc.translatesAutoresizingMaskIntoConstraints = false
+
+        let ic = UIImageView(image: UIImage(systemName: "magnifyingglass"))
+        ic.tintColor = mau.chuPhu
+        ic.contentMode = .scaleAspectFit
+        ic.translatesAutoresizingMaskIntoConstraints = false
+        khungIc.addSubview(ic)
+
+        let lb1 = UILabel()
+        lb1.text = tieuDe
+        lb1.font = .systemFont(ofSize: 15, weight: .bold)
+        lb1.textColor = mau.chuChinh
+        lb1.textAlignment = .center
+
+        let lb2 = UILabel()
+        lb2.text = moTa
+        lb2.font = .systemFont(ofSize: 12.5)
+        lb2.textColor = mau.chuPhu
+        lb2.textAlignment = .center
+        lb2.numberOfLines = 0
+
+        let st = UIStackView(arrangedSubviews: [khungIc, lb1, lb2])
+        st.axis = .vertical
+        st.spacing = 8
+        st.alignment = .center
+        st.translatesAutoresizingMaskIntoConstraints = false
+        wrap.addSubview(st)
+
+        NSLayoutConstraint.activate([
+            khungIc.widthAnchor.constraint(equalToConstant: 48),
+            khungIc.heightAnchor.constraint(equalToConstant: 48),
+            ic.centerXAnchor.constraint(equalTo: khungIc.centerXAnchor),
+            ic.centerYAnchor.constraint(equalTo: khungIc.centerYAnchor),
+            ic.widthAnchor.constraint(equalToConstant: 22),
+            ic.heightAnchor.constraint(equalToConstant: 22),
+
+            st.topAnchor.constraint(equalTo: wrap.topAnchor, constant: 44),
+            st.bottomAnchor.constraint(equalTo: wrap.bottomAnchor, constant: -32),
+            st.leadingAnchor.constraint(equalTo: wrap.leadingAnchor, constant: 24),
+            st.trailingAnchor.constraint(equalTo: wrap.trailingAnchor, constant: -24)
+        ])
+        return wrap
+    }
+
+    // MARK: - CHẾ ĐỘ BẢNG (Table View Công Nghiệp 2D)
+
     private func veLuoiBang() {
-        let mau = KhoDuLieu.dungChung.mauSac
+        let mau = mauHienTai
+        cuonDocBang.backgroundColor = mau.the
         nganBangDuLieu.arrangedSubviews.forEach {
             nganBangDuLieu.removeArrangedSubview($0)
             $0.removeFromSuperview()
         }
 
         guard let bang = bangHienTai else { return }
+        nganBangDuLieu.addArrangedSubview(taoHangTieuDeCot(bang: bang, mau: mau))
 
-        let hangTieuDe = taoHangTieuDeCot(bang: bang)
-        nganBangDuLieu.addArrangedSubview(hangTieuDe)
-
-        if bang.dong.isEmpty {
-            let oTrong = UILabel()
-            oTrong.text = "Chưa có dòng nào. Bấm '+Dòng' ở góc trên phải để thêm."
-            oTrong.font = .italicSystemFont(ofSize: 12.5)
-            oTrong.textColor = mau.subText
-            oTrong.textAlignment = .center
-            oTrong.heightAnchor.constraint(equalToConstant: 60).isActive = true
-            nganBangDuLieu.addArrangedSubview(oTrong)
+        let dsDong = layCacDongDaLoc(bang: bang)
+        if dsDong.isEmpty {
+            let lb = UILabel()
+            lb.text = bang.dong.isEmpty
+                ? "Chưa có dòng nào. Bấm '+ Dòng' ở góc trên phải để thêm."
+                : "Không tìm thấy dòng phù hợp."
+            lb.font = .italicSystemFont(ofSize: 13)
+            lb.textColor = mau.chuPhu
+            lb.textAlignment = .center
+            lb.heightAnchor.constraint(equalToConstant: 70).isActive = true
+            nganBangDuLieu.addArrangedSubview(lb)
             return
         }
 
-        let cotDauTien = bang.cot.sorted(by: { $0.thuTu < $1.thuTu }).first
-        let tk = tuKhoaCotDau.trimmingCharacters(in: .whitespacesAndNewlines)
-        let tkKhongDau = BoDocTapTinThucDon.boDau(tk).lowercased()
-
-        var cacDongHienThi: [(chiSoGoc: Int, dong: DongXuongCan)] = []
-        for (chiSoDong, dong) in bang.dong.enumerated() {
-            if tk.isEmpty {
-                cacDongHienThi.append((chiSoDong, dong))
-            } else {
-                let chuCotDau = (cotDauTien.flatMap { dong.giaTri[$0.id]?.vanBan } ?? "")
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                if !chuCotDau.isEmpty && (
-                    chuCotDau.localizedCaseInsensitiveContains(tk) ||
-                    BoDocTapTinThucDon.boDau(chuCotDau).lowercased().contains(tkKhongDau)
-                ) {
-                    cacDongHienThi.append((chiSoDong, dong))
-                }
-            }
-        }
-
-        if cacDongHienThi.isEmpty {
-            let oTrong = UILabel()
-            oTrong.text = "Không có dòng nào chứa '\(tk)' ở cột đầu tiên."
-            oTrong.font = .italicSystemFont(ofSize: 12.5)
-            oTrong.textColor = mau.subText
-            oTrong.textAlignment = .center
-            oTrong.heightAnchor.constraint(equalToConstant: 60).isActive = true
-            nganBangDuLieu.addArrangedSubview(oTrong)
-        } else {
-            for muc in cacDongHienThi {
-                let hangDong = taoHangDuLieu(bang: bang, dong: muc.dong, soThuTu: muc.chiSoGoc + 1)
-                nganBangDuLieu.addArrangedSubview(hangDong)
-            }
+        for muc in dsDong {
+            nganBangDuLieu.addArrangedSubview(taoHangDuLieuBang(bang: bang, dong: muc.dong, soThuTu: muc.chiSoGoc + 1, mau: mau))
         }
     }
-
-    // MARK: - Vẽ Lưới Bảng Gọn Gàng
 
     private func chieuRongCot(_ cot: CotXuongCan) -> CGFloat {
-        cot.loai == .anh ? 112 : 128
+        cot.loai == .anh ? 98 : 134
     }
 
-    private func taoHangTieuDeCot(bang: BangXuongCan) -> UIView {
-        let mau = KhoDuLieu.dungChung.mauSac
+    private func taoHangTieuDeCot(bang: BangXuongCan, mau: MauXuongCan) -> UIView {
         let hang = UIStackView()
         hang.axis = .horizontal
         hang.spacing = 1
-        hang.backgroundColor = mau.border
+        hang.backgroundColor = mau.vien
 
-        let oSTT = taoKhungO(rong: 30, cao: 34, mauNen: mau.iconBg)
+        let oSTT = taoKhungO(rong: 34, cao: 38, mauNen: mau.oPhu)
         let lbSTT = UILabel()
         lbSTT.text = "#"
-        lbSTT.font = .systemFont(ofSize: 11, weight: .bold)
-        lbSTT.textColor = mau.subText
-        lbSTT.textAlignment = .center
+        lbSTT.font = .monospacedDigitSystemFont(ofSize: 11, weight: .bold)
+        lbSTT.textColor = mau.chuPhu
         ganGiua(lbSTT, vao: oSTT)
         hang.addArrangedSubview(oSTT)
 
         let cacCot = bang.cot.sorted { $0.thuTu < $1.thuTu }
         for cot in cacCot {
-            let khungCot = taoKhungO(rong: chieuRongCot(cot), cao: 34, mauNen: mau.iconBg)
-            let nutCot = UIButton(type: .system)
-            let kyHieu = cot.loai == .anh ? "📷 " : ""
-            nutCot.setTitle(kyHieu + cot.tenCot, for: .normal)
-            nutCot.setTitleColor(mau.text, for: .normal)
-            nutCot.titleLabel?.font = .systemFont(ofSize: 11.5, weight: .bold)
-            nutCot.titleLabel?.numberOfLines = 2
-            nutCot.titleLabel?.textAlignment = .center
-            nutCot.translatesAutoresizingMaskIntoConstraints = false
-            khungCot.addSubview(nutCot)
+            let khung = taoKhungO(rong: chieuRongCot(cot), cao: 38, mauNen: mau.oPhu)
+            let nut = UIButton(type: .system)
+            let prefix = cot.loai == .anh ? "📷 " : ""
+            nut.setTitle((prefix + cot.tenCot).uppercased(), for: .normal)
+            nut.setTitleColor(mau.chuPhu, for: .normal)
+            nut.titleLabel?.font = .systemFont(ofSize: 10.5, weight: .bold)
+            nut.titleLabel?.numberOfLines = 2
+            nut.titleLabel?.textAlignment = .center
+            nut.translatesAutoresizingMaskIntoConstraints = false
+            khung.addSubview(nut)
             NSLayoutConstraint.activate([
-                nutCot.topAnchor.constraint(equalTo: khungCot.topAnchor, constant: 1),
-                nutCot.bottomAnchor.constraint(equalTo: khungCot.bottomAnchor, constant: -1),
-                nutCot.leadingAnchor.constraint(equalTo: khungCot.leadingAnchor, constant: 3),
-                nutCot.trailingAnchor.constraint(equalTo: khungCot.trailingAnchor, constant: -3)
+                nut.topAnchor.constraint(equalTo: khung.topAnchor, constant: 2),
+                nut.bottomAnchor.constraint(equalTo: khung.bottomAnchor, constant: -2),
+                nut.leadingAnchor.constraint(equalTo: khung.leadingAnchor, constant: 4),
+                nut.trailingAnchor.constraint(equalTo: khung.trailingAnchor, constant: -4)
             ])
-            nutCot.addAction(UIAction { [weak self] _ in
+            nut.addAction(UIAction { [weak self] _ in
                 self?.hienMenuChinhSuaCot(bang: bang, cot: cot)
             }, for: .touchUpInside)
-            hang.addArrangedSubview(khungCot)
+            hang.addArrangedSubview(khung)
         }
 
-        let oXoa = taoKhungO(rong: 34, cao: 34, mauNen: mau.iconBg)
-        let icXoa = UIImageView(image: UIImage(systemName: "trash"))
-        icXoa.tintColor = mau.subText
-        icXoa.contentMode = .scaleAspectFit
-        icXoa.translatesAutoresizingMaskIntoConstraints = false
-        oXoa.addSubview(icXoa)
+        let oXoa = taoKhungO(rong: 38, cao: 38, mauNen: mau.oPhu)
+        let ic = UIImageView(image: UIImage(systemName: "trash"))
+        ic.tintColor = mau.chuPhu
+        ic.contentMode = .scaleAspectFit
+        ic.translatesAutoresizingMaskIntoConstraints = false
+        oXoa.addSubview(ic)
         NSLayoutConstraint.activate([
-            icXoa.centerXAnchor.constraint(equalTo: oXoa.centerXAnchor),
-            icXoa.centerYAnchor.constraint(equalTo: oXoa.centerYAnchor),
-            icXoa.widthAnchor.constraint(equalToConstant: 13),
-            icXoa.heightAnchor.constraint(equalToConstant: 13)
+            ic.centerXAnchor.constraint(equalTo: oXoa.centerXAnchor),
+            ic.centerYAnchor.constraint(equalTo: oXoa.centerYAnchor),
+            ic.widthAnchor.constraint(equalToConstant: 13),
+            ic.heightAnchor.constraint(equalToConstant: 13)
         ])
         hang.addArrangedSubview(oXoa)
 
-        let vienBao = UIView()
-        vienBao.backgroundColor = mau.border
+        let bao = UIView()
+        bao.backgroundColor = mau.vien
         hang.translatesAutoresizingMaskIntoConstraints = false
-        vienBao.addSubview(hang)
+        bao.addSubview(hang)
         NSLayoutConstraint.activate([
-            hang.topAnchor.constraint(equalTo: vienBao.topAnchor, constant: 1),
-            hang.bottomAnchor.constraint(equalTo: vienBao.bottomAnchor, constant: -1),
-            hang.leadingAnchor.constraint(equalTo: vienBao.leadingAnchor, constant: 1),
-            hang.trailingAnchor.constraint(equalTo: vienBao.trailingAnchor, constant: -1)
+            hang.topAnchor.constraint(equalTo: bao.topAnchor),
+            hang.bottomAnchor.constraint(equalTo: bao.bottomAnchor, constant: -1),
+            hang.leadingAnchor.constraint(equalTo: bao.leadingAnchor),
+            hang.trailingAnchor.constraint(equalTo: bao.trailingAnchor)
         ])
-        return vienBao
+        return bao
     }
 
-    private func taoHangDuLieu(bang: BangXuongCan, dong: DongXuongCan, soThuTu: Int) -> UIView {
-        let mau = KhoDuLieu.dungChung.mauSac
-        let chieuCaoDong: CGFloat = bang.cot.contains(where: { $0.loai == .anh }) ? 84 : 54
+    private func taoHangDuLieuBang(bang: BangXuongCan, dong: DongXuongCan, soThuTu: Int, mau: MauXuongCan) -> UIView {
+        let cao: CGFloat = bang.cot.contains(where: { $0.loai == .anh }) ? 82 : 58
         let hang = UIStackView()
         hang.axis = .horizontal
         hang.spacing = 1
-        hang.backgroundColor = mau.border
+        hang.backgroundColor = mau.vien
 
-        let oSTT = taoKhungO(rong: 30, cao: chieuCaoDong, mauNen: mau.card)
+        let oSTT = taoKhungO(rong: 34, cao: cao, mauNen: mau.the)
         let lbSTT = UILabel()
         lbSTT.text = "\(soThuTu)"
-        lbSTT.font = .monospacedDigitSystemFont(ofSize: 11.5, weight: .semibold)
-        lbSTT.textColor = mau.subText
-        lbSTT.textAlignment = .center
+        lbSTT.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+        lbSTT.textColor = mau.chuPhu
         ganGiua(lbSTT, vao: oSTT)
         hang.addArrangedSubview(oSTT)
 
         let cacCot = bang.cot.sorted { $0.thuTu < $1.thuTu }
         for (idxCot, cot) in cacCot.enumerated() {
             let giaTriO = dong.giaTri[cot.id]
-            let khungO = taoKhungO(rong: chieuRongCot(cot), cao: chieuCaoDong, mauNen: mau.card)
+            let khungO = taoKhungO(rong: chieuRongCot(cot), cao: cao, mauNen: mau.the)
 
             if cot.loai == .chu {
-                let chuHienTai = giaTriO?.vanBan ?? ""
-                let lbChinh = UILabel()
-                lbChinh.text = chuHienTai.isEmpty ? "Nhập..." : chuHienTai
-                lbChinh.textColor = chuHienTai.isEmpty ? mau.subText.withAlphaComponent(0.5) : mau.text
-                lbChinh.font = chuHienTai.isEmpty ? .italicSystemFont(ofSize: 12) : .systemFont(ofSize: 13, weight: idxCot == 0 ? .medium : .regular)
-                lbChinh.numberOfLines = idxCot == 0 ? 2 : 3
+                let chu = giaTriO?.vanBan ?? ""
+                let lb = UILabel()
+                lb.text = chu.isEmpty ? "Nhập..." : chu
+                lb.textColor = chu.isEmpty ? mau.chuPhu.withAlphaComponent(0.5) : mau.chuChinh
+                lb.font = idxCot == 0
+                    ? .systemFont(ofSize: 13, weight: .bold)
+                    : .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+                lb.numberOfLines = idxCot == 0 ? 2 : 3
 
                 if idxCot == 0 {
-                    // Cột đầu tiên: hiển thị nội dung ở trên và ngày giờ lưu (dd/MM/yyyy-HH:mm) chữ nhỏ ở dưới
-                    let lbNgayGio = UILabel()
-                    lbNgayGio.text = "(\(TienIchLich.dinhDangNgayGioXuongCan.string(from: dong.capNhatLuc)))"
-                    lbNgayGio.font = .systemFont(ofSize: 10, weight: .regular)
-                    lbNgayGio.textColor = mau.subText
-                    lbNgayGio.numberOfLines = 1
-
-                    let nganCotDau = UIStackView(arrangedSubviews: [lbChinh, lbNgayGio])
-                    nganCotDau.axis = .vertical
-                    nganCotDau.spacing = 2
-                    nganCotDau.alignment = .leading
-                    nganCotDau.translatesAutoresizingMaskIntoConstraints = false
-                    khungO.addSubview(nganCotDau)
+                    let lbGio = UILabel()
+                    lbGio.text = TienIchLich.dinhDangNgayGioXuongCan.string(from: dong.capNhatLuc)
+                    lbGio.font = .monospacedDigitSystemFont(ofSize: 10, weight: .regular)
+                    lbGio.textColor = mau.chuPhu
+                    let st = UIStackView(arrangedSubviews: [lb, lbGio])
+                    st.axis = .vertical
+                    st.spacing = 3
+                    st.translatesAutoresizingMaskIntoConstraints = false
+                    khungO.addSubview(st)
                     NSLayoutConstraint.activate([
-                        nganCotDau.centerYAnchor.constraint(equalTo: khungO.centerYAnchor),
-                        nganCotDau.topAnchor.constraint(greaterThanOrEqualTo: khungO.topAnchor, constant: 3),
-                        nganCotDau.bottomAnchor.constraint(lessThanOrEqualTo: khungO.bottomAnchor, constant: -3),
-                        nganCotDau.leadingAnchor.constraint(equalTo: khungO.leadingAnchor, constant: 6),
-                        nganCotDau.trailingAnchor.constraint(equalTo: khungO.trailingAnchor, constant: -6)
+                        st.centerYAnchor.constraint(equalTo: khungO.centerYAnchor),
+                        st.leadingAnchor.constraint(equalTo: khungO.leadingAnchor, constant: 7),
+                        st.trailingAnchor.constraint(equalTo: khungO.trailingAnchor, constant: -7)
                     ])
                 } else {
-                    lbChinh.translatesAutoresizingMaskIntoConstraints = false
-                    khungO.addSubview(lbChinh)
+                    lb.translatesAutoresizingMaskIntoConstraints = false
+                    khungO.addSubview(lb)
                     NSLayoutConstraint.activate([
-                        lbChinh.topAnchor.constraint(equalTo: khungO.topAnchor, constant: 4),
-                        lbChinh.bottomAnchor.constraint(equalTo: khungO.bottomAnchor, constant: -4),
-                        lbChinh.leadingAnchor.constraint(equalTo: khungO.leadingAnchor, constant: 6),
-                        lbChinh.trailingAnchor.constraint(equalTo: khungO.trailingAnchor, constant: -6)
+                        lb.topAnchor.constraint(equalTo: khungO.topAnchor, constant: 5),
+                        lb.bottomAnchor.constraint(equalTo: khungO.bottomAnchor, constant: -5),
+                        lb.leadingAnchor.constraint(equalTo: khungO.leadingAnchor, constant: 7),
+                        lb.trailingAnchor.constraint(equalTo: khungO.trailingAnchor, constant: -7)
                     ])
                 }
 
-                let nutChu = UIButton(type: .custom)
-                nutChu.translatesAutoresizingMaskIntoConstraints = false
-                khungO.addSubview(nutChu)
+                let nut = UIButton(type: .custom)
+                nut.translatesAutoresizingMaskIntoConstraints = false
+                khungO.addSubview(nut)
                 NSLayoutConstraint.activate([
-                    nutChu.topAnchor.constraint(equalTo: khungO.topAnchor),
-                    nutChu.bottomAnchor.constraint(equalTo: khungO.bottomAnchor),
-                    nutChu.leadingAnchor.constraint(equalTo: khungO.leadingAnchor),
-                    nutChu.trailingAnchor.constraint(equalTo: khungO.trailingAnchor)
+                    nut.topAnchor.constraint(equalTo: khungO.topAnchor),
+                    nut.bottomAnchor.constraint(equalTo: khungO.bottomAnchor),
+                    nut.leadingAnchor.constraint(equalTo: khungO.leadingAnchor),
+                    nut.trailingAnchor.constraint(equalTo: khungO.trailingAnchor)
                 ])
-                nutChu.addAction(UIAction { [weak self] _ in
-                    self?.moHopThoaiNhapChu(bang: bang, dong: dong, cot: cot, giaTriCu: chuHienTai)
+                nut.addAction(UIAction { [weak self] _ in
+                    self?.moHopThoaiNhapChu(bang: bang, dong: dong, cot: cot, giaTriCu: chu)
                 }, for: .touchUpInside)
             } else {
-                // Ô kiểu Ảnh chụp: hiển thị gọn gàng với chấm icon trạng thái 14x14 ở góc dưới phải
                 if let thongTinAnh = giaTriO?.anh {
-                    let khungAnh = UIImageView()
-                    khungAnh.contentMode = .scaleAspectFill
-                    khungAnh.clipsToBounds = true
-                    khungAnh.layer.cornerRadius = 5
-                    khungAnh.backgroundColor = mau.iconBg
-                    khungAnh.translatesAutoresizingMaskIntoConstraints = false
-                    khungO.addSubview(khungAnh)
+                    let iv = UIImageView()
+                    iv.contentMode = .scaleAspectFill
+                    iv.clipsToBounds = true
+                    iv.layer.cornerRadius = 8
+                    iv.backgroundColor = mau.oPhu
+                    iv.translatesAutoresizingMaskIntoConstraints = false
+                    khungO.addSubview(iv)
 
                     let dangTai = cacMaAnhDangTaiLenDrive.contains(thongTinAnh.maAnh)
-                    let chamTrangThai = UIImageView()
-                    chamTrangThai.backgroundColor = UIColor.black.withAlphaComponent(0.55)
-                    chamTrangThai.layer.cornerRadius = 8
-                    chamTrangThai.clipsToBounds = true
-                    chamTrangThai.contentMode = .center
-                    let cfgIcon = UIImage.SymbolConfiguration(pointSize: 10, weight: .bold)
+                    let cham = UIImageView()
+                    cham.backgroundColor = UIColor.black.withAlphaComponent(0.6)
+                    cham.layer.cornerRadius = 8
+                    cham.clipsToBounds = true
+                    cham.contentMode = .center
+                    let cfg = UIImage.SymbolConfiguration(pointSize: 9.5, weight: .bold)
                     if dangTai {
-                        chamTrangThai.image = UIImage(systemName: "arrow.triangle.2.circlepath", withConfiguration: cfgIcon)
-                        chamTrangThai.tintColor = .systemCyan
+                        cham.image = UIImage(systemName: "arrow.triangle.2.circlepath", withConfiguration: cfg)
+                        cham.tintColor = .systemCyan
                     } else if thongTinAnh.daTaiLenDrive {
-                        chamTrangThai.image = UIImage(systemName: "checkmark.icloud.fill", withConfiguration: cfgIcon)
-                        chamTrangThai.tintColor = .systemGreen
+                        cham.image = UIImage(systemName: "checkmark.icloud.fill", withConfiguration: cfg)
+                        cham.tintColor = mau.emerald
                     } else {
-                        chamTrangThai.image = UIImage(systemName: "icloud.slash.fill", withConfiguration: cfgIcon)
-                        chamTrangThai.tintColor = .systemOrange
+                        cham.image = UIImage(systemName: "icloud.slash.fill", withConfiguration: cfg)
+                        cham.tintColor = mau.forge
                     }
-                    chamTrangThai.translatesAutoresizingMaskIntoConstraints = false
-                    khungO.addSubview(chamTrangThai)
+                    cham.translatesAutoresizingMaskIntoConstraints = false
+                    khungO.addSubview(cham)
 
-                    let nutChamAnh = UIButton(type: .custom)
-                    nutChamAnh.translatesAutoresizingMaskIntoConstraints = false
-                    khungO.addSubview(nutChamAnh)
+                    let nut = UIButton(type: .custom)
+                    nut.translatesAutoresizingMaskIntoConstraints = false
+                    khungO.addSubview(nut)
 
                     NSLayoutConstraint.activate([
-                        khungAnh.topAnchor.constraint(equalTo: khungO.topAnchor, constant: 4),
-                        khungAnh.bottomAnchor.constraint(equalTo: khungO.bottomAnchor, constant: -4),
-                        khungAnh.leadingAnchor.constraint(equalTo: khungO.leadingAnchor, constant: 4),
-                        khungAnh.trailingAnchor.constraint(equalTo: khungO.trailingAnchor, constant: -4),
+                        iv.topAnchor.constraint(equalTo: khungO.topAnchor, constant: 6),
+                        iv.bottomAnchor.constraint(equalTo: khungO.bottomAnchor, constant: -6),
+                        iv.leadingAnchor.constraint(equalTo: khungO.leadingAnchor, constant: 6),
+                        iv.trailingAnchor.constraint(equalTo: khungO.trailingAnchor, constant: -6),
 
-                        chamTrangThai.bottomAnchor.constraint(equalTo: khungAnh.bottomAnchor, constant: -3),
-                        chamTrangThai.trailingAnchor.constraint(equalTo: khungAnh.trailingAnchor, constant: -3),
-                        chamTrangThai.widthAnchor.constraint(equalToConstant: 16),
-                        chamTrangThai.heightAnchor.constraint(equalToConstant: 16),
+                        cham.bottomAnchor.constraint(equalTo: iv.bottomAnchor, constant: -3),
+                        cham.trailingAnchor.constraint(equalTo: iv.trailingAnchor, constant: -3),
+                        cham.widthAnchor.constraint(equalToConstant: 16),
+                        cham.heightAnchor.constraint(equalToConstant: 16),
 
-                        nutChamAnh.topAnchor.constraint(equalTo: khungO.topAnchor),
-                        nutChamAnh.bottomAnchor.constraint(equalTo: khungO.bottomAnchor),
-                        nutChamAnh.leadingAnchor.constraint(equalTo: khungO.leadingAnchor),
-                        nutChamAnh.trailingAnchor.constraint(equalTo: khungO.trailingAnchor)
+                        nut.topAnchor.constraint(equalTo: khungO.topAnchor),
+                        nut.bottomAnchor.constraint(equalTo: khungO.bottomAnchor),
+                        nut.leadingAnchor.constraint(equalTo: khungO.leadingAnchor),
+                        nut.trailingAnchor.constraint(equalTo: khungO.trailingAnchor)
                     ])
 
-                    BoNhoDemAnh.dungChung.taiAnh(thongTin: thongTinAnh) { [weak khungAnh] anh in
-                        khungAnh?.image = anh ?? UIImage(systemName: "photo")
+                    BoNhoDemAnh.dungChung.taiAnh(thongTin: thongTinAnh) { [weak iv] anh in
+                        iv?.image = anh ?? UIImage(systemName: "photo")
                     }
-
-                    nutChamAnh.addAction(UIAction { [weak self] _ in
+                    nut.addAction(UIAction { [weak self] _ in
                         self?.moMenuThaoTacOAnh(bang: bang, dong: dong, cot: cot, thongTinAnh: thongTinAnh)
                     }, for: .touchUpInside)
                 } else {
-                    let nutChonAnh = UIButton(type: .system)
-                    let cfg = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
-                    nutChonAnh.setImage(UIImage(systemName: "camera", withConfiguration: cfg), for: .normal)
-                    nutChonAnh.tintColor = mau.primary
-                    nutChonAnh.backgroundColor = mau.primary.withAlphaComponent(0.08)
-                    nutChonAnh.layer.cornerRadius = 6
-                    nutChonAnh.translatesAutoresizingMaskIntoConstraints = false
-                    khungO.addSubview(nutChonAnh)
+                    let nutChon = UIButton(type: .system)
+                    nutChon.setImage(UIImage(systemName: "camera.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)), for: .normal)
+                    nutChon.tintColor = mau.sky
+                    nutChon.backgroundColor = mau.sky.withAlphaComponent(0.10)
+                    nutChon.layer.cornerRadius = 8
+                    nutChon.translatesAutoresizingMaskIntoConstraints = false
+                    khungO.addSubview(nutChon)
                     NSLayoutConstraint.activate([
-                        nutChonAnh.topAnchor.constraint(equalTo: khungO.topAnchor, constant: 6),
-                        nutChonAnh.bottomAnchor.constraint(equalTo: khungO.bottomAnchor, constant: -6),
-                        nutChonAnh.leadingAnchor.constraint(equalTo: khungO.leadingAnchor, constant: 6),
-                        nutChonAnh.trailingAnchor.constraint(equalTo: khungO.trailingAnchor, constant: -6)
+                        nutChon.topAnchor.constraint(equalTo: khungO.topAnchor, constant: 8),
+                        nutChon.bottomAnchor.constraint(equalTo: khungO.bottomAnchor, constant: -8),
+                        nutChon.leadingAnchor.constraint(equalTo: khungO.leadingAnchor, constant: 8),
+                        nutChon.trailingAnchor.constraint(equalTo: khungO.trailingAnchor, constant: -8)
                     ])
-                    nutChonAnh.addAction(UIAction { [weak self] _ in
+                    nutChon.addAction(UIAction { [weak self] _ in
                         self?.chonNguonAnh(idBang: bang.id, idDong: dong.id, idCot: cot.id)
                     }, for: .touchUpInside)
                 }
@@ -547,28 +1460,27 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
             hang.addArrangedSubview(khungO)
         }
 
-        let oXoa = taoKhungO(rong: 34, cao: chieuCaoDong, mauNen: mau.card)
+        let oXoa = taoKhungO(rong: 38, cao: cao, mauNen: mau.the)
         let nutXoa = UIButton(type: .system)
-        let cfgTrash = UIImage.SymbolConfiguration(pointSize: 12, weight: .regular)
-        nutXoa.setImage(UIImage(systemName: "trash", withConfiguration: cfgTrash), for: .normal)
-        nutXoa.tintColor = mau.error.withAlphaComponent(0.8)
+        nutXoa.setImage(UIImage(systemName: "trash", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12.5, weight: .regular)), for: .normal)
+        nutXoa.tintColor = mau.rose.withAlphaComponent(0.85)
         ganGiua(nutXoa, vao: oXoa)
         nutXoa.addAction(UIAction { [weak self] _ in
             self?.xacNhanXoaDong(bang: bang, idDong: dong.id, soThuTu: soThuTu)
         }, for: .touchUpInside)
         hang.addArrangedSubview(oXoa)
 
-        let vienBao = UIView()
-        vienBao.backgroundColor = mau.border
+        let bao = UIView()
+        bao.backgroundColor = mau.vien
         hang.translatesAutoresizingMaskIntoConstraints = false
-        vienBao.addSubview(hang)
+        bao.addSubview(hang)
         NSLayoutConstraint.activate([
-            hang.topAnchor.constraint(equalTo: vienBao.topAnchor),
-            hang.bottomAnchor.constraint(equalTo: vienBao.bottomAnchor, constant: -1),
-            hang.leadingAnchor.constraint(equalTo: vienBao.leadingAnchor, constant: 1),
-            hang.trailingAnchor.constraint(equalTo: vienBao.trailingAnchor, constant: -1)
+            hang.topAnchor.constraint(equalTo: bao.topAnchor),
+            hang.bottomAnchor.constraint(equalTo: bao.bottomAnchor, constant: -1),
+            hang.leadingAnchor.constraint(equalTo: bao.leadingAnchor),
+            hang.trailingAnchor.constraint(equalTo: bao.trailingAnchor)
         ])
-        return vienBao
+        return bao
     }
 
     private func taoKhungO(rong: CGFloat, cao: CGFloat, mauNen: UIColor) -> UIView {
@@ -591,6 +1503,54 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
         ])
     }
 
+    // MARK: - Chi tiết dòng & Thêm dòng mới (Bottom Sheet hiện đại)
+
+    private func moChiTietDong(bang: BangXuongCan, dong: DongXuongCan, soThuTu: Int) {
+        let vc = ManHinhChiTietDongXuongCan(
+            bang: bang,
+            dong: dong,
+            soThuTu: soThuTu,
+            khiSuaOChu: { [weak self] cot, giaTriCu in
+                self?.moHopThoaiNhapChu(bang: bang, dong: dong, cot: cot, giaTriCu: giaTriCu)
+            },
+            khiChonOAnh: { [weak self] cot, thongTinAnh in
+                if let tt = thongTinAnh {
+                    self?.moMenuThaoTacOAnh(bang: bang, dong: dong, cot: cot, thongTinAnh: tt)
+                } else {
+                    self?.chonNguonAnh(idBang: bang.id, idDong: dong.id, idCot: cot.id)
+                }
+            },
+            khiXoaDong: { [weak self] in
+                self?.xacNhanXoaDong(bang: bang, idDong: dong.id, soThuTu: soThuTu)
+            }
+        )
+        let nav = UINavigationController(rootViewController: vc)
+        if let sheet = nav.sheetPresentationController {
+            sheet.detents = [.medium(), .large()]
+            sheet.prefersGrabberVisible = true
+        }
+        present(nav, animated: true)
+    }
+
+    @objc private func moHopThoaiThemDongMoi() {
+        guard let bang = bangHienTai else { return }
+        let vc = ManHinhThemDongXuongCan(bang: bang) { [weak self] dongMoi in
+            var bangMoi = bang
+            bangMoi.dong.insert(dongMoi, at: 0)
+            bangMoi.capNhatLuc = Date()
+            KhoDuLieu.dungChung.capNhatMotBangXuongCan(bangMoi)
+            self?.cuonThe.setContentOffset(.zero, animated: true)
+            self?.cuonDocBang.setContentOffset(.zero, animated: true)
+            self?.hienToast("Đã thêm dòng mới vào \(bang.tenBang)")
+        }
+        let nav = UINavigationController(rootViewController: vc)
+        if let sheet = nav.sheetPresentationController {
+            sheet.detents = [.medium(), .large()]
+            sheet.prefersGrabberVisible = true
+        }
+        present(nav, animated: true)
+    }
+
     // MARK: - Thao tác Bảng, Cột, Hàng
 
     @objc private func hienHopThoaiThemBang() {
@@ -600,7 +1560,7 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
             preferredStyle: .alert
         )
         alert.addTextField { tf in
-            tf.placeholder = "Tên bảng (VD: Cán Thép Lô B2)"
+            tf.placeholder = "Tên bảng (VD: Bảo trì, Lò nung, Phôi thép...)"
         }
         alert.addAction(UIAlertAction(title: "Hủy", style: .cancel))
         alert.addAction(UIAlertAction(title: "Tạo", style: .default) { [weak self] _ in
@@ -608,15 +1568,17 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
             let ten = alert.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let tenChuan = ten.isEmpty ? "Bảng \(KhoDuLieu.dungChung.danhSachBangXuongCan.count + 1)" : ten
 
-            let c1 = CotXuongCan(tenCot: "Mã lô", loai: .chu, thuTu: 0)
-            let c2 = CotXuongCan(tenCot: "Thông số", loai: .chu, thuTu: 1)
-            let c3 = CotXuongCan(tenCot: "Ảnh chụp", loai: .anh, thuTu: 2)
-            let bangMoi = BangXuongCan(tenBang: tenChuan, moTa: "", cot: [c1, c2, c3], dong: [DongXuongCan()])
+            let c1 = CotXuongCan(tenCot: "Sản phẩm", loai: .chu, thuTu: 0)
+            let c2 = CotXuongCan(tenCot: "Master-Nước-Nhiệt", loai: .chu, thuTu: 1)
+            let c3 = CotXuongCan(tenCot: "Hộp 1", loai: .anh, thuTu: 2)
+            let bangMoi = BangXuongCan(tenBang: tenChuan, moTa: "", cot: [c1, c2, c3], dong: [])
 
             var ds = KhoDuLieu.dungChung.danhSachBangXuongCan
             ds.append(bangMoi)
             self.chiSoBang = ds.count - 1
+            self.chipLocDangChon = "Tất cả"
             KhoDuLieu.dungChung.luuBangXuongCan(ds)
+            self.hienToast("Đã tạo bảng \"\(tenChuan)\"")
         })
         present(alert, animated: true)
     }
@@ -624,46 +1586,33 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
     @objc private func hienHopThoaiThemCot() {
         guard var bang = bangHienTai else { return }
         let alert = UIAlertController(
-            title: "Thêm cột mới",
+            title: "Thêm cột tùy chỉnh",
             message: nil,
             preferredStyle: .alert
         )
         alert.addTextField { tf in
-            tf.placeholder = "Tên cột..."
+            tf.placeholder = "VD: Ca trực, Ghi chú, Tốc độ cán..."
         }
-        alert.addAction(UIAlertAction(title: "📝 Cột Chữ", style: .default) { _ in
+        alert.addAction(UIAlertAction(title: "📝 Cột Chữ", style: .default) { [weak self] _ in
             let ten = alert.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let cotMoi = CotXuongCan(
-                tenCot: ten.isEmpty ? "Cột \(bang.cot.count + 1)" : ten,
-                loai: .chu,
-                thuTu: bang.cot.count
-            )
+            let tenChuan = ten.isEmpty ? "Cột \(bang.cot.count + 1)" : ten
+            let cotMoi = CotXuongCan(tenCot: tenChuan, loai: .chu, thuTu: bang.cot.count)
             bang.cot.append(cotMoi)
             bang.capNhatLuc = Date()
             KhoDuLieu.dungChung.capNhatMotBangXuongCan(bang)
+            self?.hienToast("Đã thêm cột \"\(tenChuan)\"")
         })
-        alert.addAction(UIAlertAction(title: "📷 Cột Ảnh", style: .default) { _ in
+        alert.addAction(UIAlertAction(title: "📷 Cột Ảnh", style: .default) { [weak self] _ in
             let ten = alert.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let cotMoi = CotXuongCan(
-                tenCot: ten.isEmpty ? "Ảnh \(bang.cot.count + 1)" : ten,
-                loai: .anh,
-                thuTu: bang.cot.count
-            )
+            let tenChuan = ten.isEmpty ? "Ảnh \(bang.cot.count + 1)" : ten
+            let cotMoi = CotXuongCan(tenCot: tenChuan, loai: .anh, thuTu: bang.cot.count)
             bang.cot.append(cotMoi)
             bang.capNhatLuc = Date()
             KhoDuLieu.dungChung.capNhatMotBangXuongCan(bang)
+            self?.hienToast("Đã thêm cột ảnh \"\(tenChuan)\"")
         })
         alert.addAction(UIAlertAction(title: "Hủy", style: .cancel))
         present(alert, animated: true)
-    }
-
-    @objc private func themDongMoi() {
-        guard var bang = bangHienTai else { return }
-        // Thêm dòng mới vào vị trí đầu tiên (index 0), đẩy các dòng khác xuống dưới và chưa sắp xếp A-Z ngay
-        bang.dong.insert(DongXuongCan(capNhatLuc: Date()), at: 0)
-        bang.capNhatLuc = Date()
-        KhoDuLieu.dungChung.capNhatMotBangXuongCan(bang)
-        cuonDocBang.setContentOffset(.zero, animated: true)
     }
 
     private func hienMenuChinhSuaCot(bang: BangXuongCan, cot: CotXuongCan) {
@@ -671,20 +1620,19 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
         sheet.addAction(UIAlertAction(title: "Đổi tên cột", style: .default) { [weak self] _ in
             self?.doiTenCot(bang: bang, cot: cot)
         })
-        let cacCotDaSapXep = bang.cot.sorted { $0.thuTu < $1.thuTu }
-        if let viTri = cacCotDaSapXep.firstIndex(where: { $0.id == cot.id }) {
+        let cacCot = bang.cot.sorted { $0.thuTu < $1.thuTu }
+        if let viTri = cacCot.firstIndex(where: { $0.id == cot.id }) {
             if viTri > 0 {
                 sheet.addAction(UIAlertAction(title: "⬅️ Đưa cột lên trước", style: .default) { _ in
                     self.diChuyenCot(bang: bang, idCot: cot.id, buoc: -1)
                 })
             }
-            if viTri < cacCotDaSapXep.count - 1 {
+            if viTri < cacCot.count - 1 {
                 sheet.addAction(UIAlertAction(title: "➡️ Đưa cột về sau", style: .default) { _ in
                     self.diChuyenCot(bang: bang, idCot: cot.id, buoc: 1)
                 })
             }
         }
-
         let loaiKhac: LoaiCotXuongCan = (cot.loai == .chu) ? .anh : .chu
         sheet.addAction(UIAlertAction(title: "Đổi sang \(loaiKhac.tenHienThi)", style: .default) { _ in
             var bangMoi = bang
@@ -714,15 +1662,10 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
         var bangMoi = bang
         var cacCot = bangMoi.cot.sorted { $0.thuTu < $1.thuTu }
         guard let viTriCu = cacCot.firstIndex(where: { $0.id == idCot }) else { return }
-
         let viTriMoi = viTriCu + buoc
         guard cacCot.indices.contains(viTriMoi) else { return }
-
         cacCot.swapAt(viTriCu, viTriMoi)
-        for index in cacCot.indices {
-            cacCot[index].thuTu = index
-        }
-
+        for index in cacCot.indices { cacCot[index].thuTu = index }
         bangMoi.cot = cacCot
         bangMoi.capNhatLuc = Date()
         KhoDuLieu.dungChung.capNhatMotBangXuongCan(bangMoi)
@@ -748,11 +1691,12 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
     private func xacNhanXoaDong(bang: BangXuongCan, idDong: String, soThuTu: Int) {
         let alert = UIAlertController(title: "Xóa dòng #\(soThuTu)?", message: nil, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Hủy", style: .cancel))
-        alert.addAction(UIAlertAction(title: "Xóa", style: .destructive) { _ in
+        alert.addAction(UIAlertAction(title: "Xóa", style: .destructive) { [weak self] _ in
             var bangMoi = bang
             bangMoi.dong.removeAll { $0.id == idDong }
             bangMoi.capNhatLuc = Date()
             KhoDuLieu.dungChung.capNhatMotBangXuongCan(bangMoi)
+            self?.hienToast("Đã xóa dòng #\(soThuTu)")
         })
         present(alert, animated: true)
     }
@@ -760,6 +1704,15 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
     @objc private func moMenuTuyChonBang() {
         guard let bang = bangHienTai else { return }
         let sheet = UIAlertController(title: bang.tenBang, message: nil, preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(title: "Xuất dữ liệu (CSV)", style: .default) { [weak self] _ in
+            self?.xuatCSV(bang: bang)
+        })
+        sheet.addAction(UIAlertAction(title: "Sắp xếp mới nhất", style: .default) { [weak self] _ in
+            var bangMoi = bang
+            bangMoi.dong.sort { $0.capNhatLuc > $1.capNhatLuc }
+            KhoDuLieu.dungChung.capNhatMotBangXuongCan(bangMoi)
+            self?.hienToast("Đã sắp xếp theo mới nhất")
+        })
         sheet.addAction(UIAlertAction(title: "Tạo bảng mới", style: .default) { [weak self] _ in
             self?.hienHopThoaiThemBang()
         })
@@ -771,8 +1724,15 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
         })
         sheet.addAction(UIAlertAction(title: "Tải bảng từ Supabase về", style: .default) { [weak self] _ in
             DichVuSupabase.dungChung.taiXuongCanTuSupabase { ok, msg in
-                self?.hienThongBao(tieuDe: ok ? "Thành công" : "Thông báo", noiDung: msg)
+                if ok {
+                    self?.hienToast("Đã tải dữ liệu từ Supabase!")
+                } else {
+                    self?.hienThongBao(tieuDe: "Thông báo", noiDung: msg)
+                }
             }
+        })
+        sheet.addAction(UIAlertAction(title: "Cấu hình Google Drive", style: .default) { [weak self] _ in
+            self?.moCauHinhDrive()
         })
         if KhoDuLieu.dungChung.danhSachBangXuongCan.count > 1 {
             sheet.addAction(UIAlertAction(title: "Xóa bảng '\(bang.tenBang)'", style: .destructive) { [weak self] _ in
@@ -781,6 +1741,7 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
                 ds.removeAll { $0.id == bang.id }
                 self.chiSoBang = max(0, self.chiSoBang - 1)
                 KhoDuLieu.dungChung.luuBangXuongCan(ds)
+                self.hienToast("Đã xóa bảng \"\(bang.tenBang)\"")
             })
         }
         sheet.addAction(UIAlertAction(title: "Đóng", style: .cancel))
@@ -789,6 +1750,32 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
             pop.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
         }
         present(sheet, animated: true)
+    }
+
+    private func xuatCSV(bang: BangXuongCan) {
+        let cacCot = bang.cot.sorted { $0.thuTu < $1.thuTu }
+        var dongCSV: [String] = []
+        let tieuDe = (["#", "Thời gian"] + cacCot.map { $0.tenCot }).map { "\"\($0.replacingOccurrences(of: "\"", with: "\"\""))\"" }.joined(separator: ",")
+        dongCSV.append(tieuDe)
+
+        for (idx, d) in bang.dong.enumerated() {
+            var mang = ["\(idx + 1)", TienIchLich.dinhDangNgayGioXuongCan.string(from: d.capNhatLuc)]
+            for cot in cacCot {
+                if cot.loai == .chu {
+                    mang.append(d.giaTri[cot.id]?.vanBan ?? "")
+                } else {
+                    mang.append(d.giaTri[cot.id]?.anh?.driveUrl ?? (d.giaTri[cot.id]?.anh != nil ? "Có ảnh" : ""))
+                }
+            }
+            dongCSV.append(mang.map { "\"\($0.replacingOccurrences(of: "\"", with: "\"\""))\"" }.joined(separator: ","))
+        }
+
+        let noiDung = "\u{FEFF}" + dongCSV.joined(separator: "\n")
+        let tenTep = "\(BoDocTapTinThucDon.boDau(bang.tenBang).replacingOccurrences(of: " ", with: "_")).csv"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(tenTep)
+        try? noiDung.write(to: url, atomically: true, encoding: .utf8)
+        let ac = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        present(ac, animated: true)
     }
 
     private func doiTenBang(_ bang: BangXuongCan) {
@@ -806,7 +1793,7 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
         present(alert, animated: true)
     }
 
-    // MARK: - Nhập dữ liệu Ô Chữ (Text)
+    // MARK: - Nhập dữ liệu Ô Chữ & Thao tác Ảnh
 
     private func moHopThoaiNhapChu(bang: BangXuongCan, dong: DongXuongCan, cot: CotXuongCan, giaTriCu: String) {
         let vc = ManHinhNhapVanBanO(tenCot: cot.tenCot, giaTriBanDau: giaTriCu) { vanBanMoi in
@@ -822,11 +1809,10 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
         let nav = UINavigationController(rootViewController: vc)
         if let sheet = nav.sheetPresentationController {
             sheet.detents = [.medium()]
+            sheet.prefersGrabberVisible = true
         }
         present(nav, animated: true)
     }
-
-    // MARK: - Menu Ô Ảnh Gọn Gàng
 
     private func moMenuThaoTacOAnh(bang: BangXuongCan, dong: DongXuongCan, cot: CotXuongCan, thongTinAnh: ThongTinAnhXuongCan) {
         let trangThai = thongTinAnh.daTaiLenDrive ? "Đã lưu Drive" : "Lưu tại bộ nhớ đệm"
@@ -842,19 +1828,16 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
             sheet.addAction(UIAlertAction(title: "Tải lên Google Drive", style: .default) { [weak self] _ in
                 guard let self,
                       let anhTrongCache = BoNhoDemAnh.dungChung.layAnhTucThi(maAnh: thongTinAnh.maAnh) else { return }
-                self.thucHienTaiAnhLenDrive(
-                    anh: anhTrongCache,
-                    maAnh: thongTinAnh.maAnh,
-                    viTri: (bang.id, dong.id, cot.id)
-                )
+                self.thucHienTaiAnhLenDrive(anh: anhTrongCache, maAnh: thongTinAnh.maAnh, viTri: (bang.id, dong.id, cot.id))
             })
         }
         sheet.addAction(UIAlertAction(title: "Đổi ảnh khác", style: .default) { [weak self] _ in
             self?.chonNguonAnh(idBang: bang.id, idDong: dong.id, idCot: cot.id)
         })
         if let link = thongTinAnh.driveUrl, !link.isEmpty {
-            sheet.addAction(UIAlertAction(title: "Copy Link Drive", style: .default) { _ in
+            sheet.addAction(UIAlertAction(title: "Copy Link Drive", style: .default) { [weak self] _ in
                 UIPasteboard.general.string = link
+                self?.hienToast("Đã sao chép link Google Drive!")
             })
         }
         sheet.addAction(UIAlertAction(title: "Xóa ảnh", style: .destructive) { _ in
@@ -919,11 +1902,7 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
         thucHienTaiAnhLenDrive(anh: anhGoc, maAnh: maAnh, viTri: viTri)
     }
 
-    private func thucHienTaiAnhLenDrive(
-        anh: UIImage,
-        maAnh: String,
-        viTri: (idBang: String, idDong: String, idCot: String)
-    ) {
+    private func thucHienTaiAnhLenDrive(anh: UIImage, maAnh: String, viTri: (idBang: String, idDong: String, idCot: String)) {
         let tenTep = "XuongCan_\(Int(Date().timeIntervalSince1970)).jpg"
         cacMaAnhDangTaiLenDrive.insert(maAnh)
         napGiaoDien()
@@ -942,13 +1921,11 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
                     daTaiLenDrive: true
                 )
                 self.capNhatThongTinAnhVaoBang(viTri: viTri, thongTin: thongTinDaLuuDrive)
+                self.hienToast("Đã tải ảnh lên Google Drive!")
             } else {
                 self.napGiaoDien()
                 if let thongBaoLoi {
-                    self.hienThongBao(
-                        tieuDe: "Chưa tải lên Google Drive",
-                        noiDung: thongBaoLoi
-                    )
+                    self.hienThongBao(tieuDe: "Chưa tải lên Google Drive", noiDung: thongBaoLoi)
                 }
             }
         }
@@ -967,21 +1944,339 @@ final class ManHinhXuongCan: UIViewController, UIImagePickerControllerDelegate, 
     }
 
     @objc private func dongBoThuCong() {
+        if let btn = nutDongBoCustom {
+            let xoay = CABasicAnimation(keyPath: "transform.rotation.z")
+            xoay.fromValue = 0
+            xoay.toValue = CGFloat.pi * 2
+            xoay.duration = 0.65
+            btn.imageView?.layer.add(xoay, forKey: "spinSync")
+        }
         DichVuSupabase.dungChung.dongBoXuongCanTuDong { [weak self] ok, msg in
-            self?.hienThongBao(tieuDe: ok ? "Thành công" : "Thông báo", noiDung: msg)
+            if ok {
+                self?.hienToast("Đã đồng bộ dữ liệu")
+            } else {
+                self?.hienThongBao(tieuDe: "Thông báo", noiDung: msg)
+            }
         }
     }
 
     @objc private func moCauHinhDrive() {
         let vc = ManHinhCauHinhDriveXuongCan()
-        let nav = UINavigationController(rootViewController: vc)
-        present(nav, animated: true)
+        present(UINavigationController(rootViewController: vc), animated: true)
+    }
+
+    private func hienToast(_ msg: String) {
+        let mau = mauHienTai
+        toastWrap.backgroundColor = mau.toi
+            ? UIColor.white.withAlphaComponent(0.95)
+            : UIColor(red: 0.059, green: 0.090, blue: 0.165, alpha: 0.95)
+        toastLabel.textColor = mau.toi ? UIColor(red: 0.059, green: 0.090, blue: 0.165, alpha: 1) : .white
+        toastIcon.tintColor = mau.emerald
+        toastLabel.text = msg
+
+        toastTimer?.invalidate()
+        UIView.animate(withDuration: 0.25) {
+            self.toastWrap.alpha = 1
+            self.toastWrap.transform = .identity
+        }
+        toastTimer = Timer.scheduledTimer(withTimeInterval: 2.3, repeats: false) { [weak self] _ in
+            UIView.animate(withDuration: 0.25) {
+                self?.toastWrap.alpha = 0
+                self?.toastWrap.transform = CGAffineTransform(translationX: 0, y: 14)
+            }
+        }
     }
 
     private func hienThongBao(tieuDe: String, noiDung: String) {
         let alert = UIAlertController(title: tieuDe, message: noiDung, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Đóng", style: .default))
         present(alert, animated: true)
+    }
+}
+
+// MARK: - Bottom Sheet Chi Tiết & Sửa Nhanh Một Dòng
+
+private final class ManHinhChiTietDongXuongCan: UIViewController {
+    private let bang: BangXuongCan
+    private let dong: DongXuongCan
+    private let soThuTu: Int
+    private let khiSuaOChu: (CotXuongCan, String) -> Void
+    private let khiChonOAnh: (CotXuongCan, ThongTinAnhXuongCan?) -> Void
+    private let khiXoaDong: () -> Void
+
+    init(
+        bang: BangXuongCan,
+        dong: DongXuongCan,
+        soThuTu: Int,
+        khiSuaOChu: @escaping (CotXuongCan, String) -> Void,
+        khiChonOAnh: @escaping (CotXuongCan, ThongTinAnhXuongCan?) -> Void,
+        khiXoaDong: @escaping () -> Void
+    ) {
+        self.bang = bang
+        self.dong = dong
+        self.soThuTu = soThuTu
+        self.khiSuaOChu = khiSuaOChu
+        self.khiChonOAnh = khiChonOAnh
+        self.khiXoaDong = khiXoaDong
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Khong ho tro coder") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let mau = MauXuongCan(toi: KhoDuLieu.dungChung.caiDat.giaoDienToi)
+        view.backgroundColor = mau.nen
+        navigationItem.title = "\(bang.tenBang) • #\(soThuTu)"
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Đóng", style: .plain, target: self, action: #selector(dongSheet))
+
+        let cuon = UIScrollView()
+        cuon.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(cuon)
+
+        let ngan = UIStackView()
+        ngan.axis = .vertical
+        ngan.spacing = 12
+        ngan.translatesAutoresizingMaskIntoConstraints = false
+        cuon.addSubview(ngan)
+
+        let lbGio = UILabel()
+        lbGio.text = "Cập nhật: \(TienIchLich.dinhDangNgayGioXuongCan.string(from: dong.capNhatLuc))"
+        lbGio.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        lbGio.textColor = mau.chuPhu
+        ngan.addArrangedSubview(lbGio)
+
+        let cacCot = bang.cot.sorted { $0.thuTu < $1.thuTu }
+        for cot in cacCot {
+            let the = UIView()
+            the.backgroundColor = mau.the
+            the.layer.cornerRadius = 14
+            the.layer.borderWidth = 1
+            the.layer.borderColor = mau.vien.cgColor
+
+            let lbTD = UILabel()
+            lbTD.text = cot.tenCot.uppercased()
+            lbTD.font = .systemFont(ofSize: 10.5, weight: .bold)
+            lbTD.textColor = cot.loai == .anh ? mau.sky : mau.forge
+
+            let st = UIStackView(arrangedSubviews: [lbTD])
+            st.axis = .vertical
+            st.spacing = 6
+            st.translatesAutoresizingMaskIntoConstraints = false
+            the.addSubview(st)
+
+            if cot.loai == .chu {
+                let giaTri = dong.giaTri[cot.id]?.vanBan ?? ""
+                let lbVal = UILabel()
+                lbVal.text = giaTri.isEmpty ? "Chạm để nhập..." : giaTri
+                lbVal.font = .systemFont(ofSize: 14.5, weight: .semibold)
+                lbVal.textColor = giaTri.isEmpty ? mau.chuPhu : mau.chuChinh
+                lbVal.numberOfLines = 0
+                st.addArrangedSubview(lbVal)
+
+                let nut = UIButton(type: .custom)
+                nut.translatesAutoresizingMaskIntoConstraints = false
+                the.addSubview(nut)
+                NSLayoutConstraint.activate([
+                    nut.topAnchor.constraint(equalTo: the.topAnchor),
+                    nut.bottomAnchor.constraint(equalTo: the.bottomAnchor),
+                    nut.leadingAnchor.constraint(equalTo: the.leadingAnchor),
+                    nut.trailingAnchor.constraint(equalTo: the.trailingAnchor)
+                ])
+                nut.addAction(UIAction { [weak self] _ in
+                    self?.dismiss(animated: true) {
+                        self?.khiSuaOChu(cot, giaTri)
+                    }
+                }, for: .touchUpInside)
+            } else {
+                let thongTinAnh = dong.giaTri[cot.id]?.anh
+                if let tt = thongTinAnh {
+                    let iv = UIImageView()
+                    iv.contentMode = .scaleAspectFill
+                    iv.clipsToBounds = true
+                    iv.layer.cornerRadius = 10
+                    iv.backgroundColor = mau.oPhu
+                    iv.heightAnchor.constraint(equalToConstant: 150).isActive = true
+                    st.addArrangedSubview(iv)
+                    BoNhoDemAnh.dungChung.taiAnh(thongTin: tt) { [weak iv] img in
+                        iv?.image = img ?? UIImage(systemName: "photo")
+                    }
+                } else {
+                    let lbChua = UILabel()
+                    lbChua.text = "Chưa có ảnh — chạm để chụp hoặc chọn từ thư viện"
+                    lbChua.font = .systemFont(ofSize: 13)
+                    lbChua.textColor = mau.chuPhu
+                    st.addArrangedSubview(lbChua)
+                }
+
+                let nut = UIButton(type: .custom)
+                nut.translatesAutoresizingMaskIntoConstraints = false
+                the.addSubview(nut)
+                NSLayoutConstraint.activate([
+                    nut.topAnchor.constraint(equalTo: the.topAnchor),
+                    nut.bottomAnchor.constraint(equalTo: the.bottomAnchor),
+                    nut.leadingAnchor.constraint(equalTo: the.leadingAnchor),
+                    nut.trailingAnchor.constraint(equalTo: the.trailingAnchor)
+                ])
+                nut.addAction(UIAction { [weak self] _ in
+                    self?.dismiss(animated: true) {
+                        self?.khiChonOAnh(cot, thongTinAnh)
+                    }
+                }, for: .touchUpInside)
+            }
+
+            NSLayoutConstraint.activate([
+                st.topAnchor.constraint(equalTo: the.topAnchor, constant: 12),
+                st.bottomAnchor.constraint(equalTo: the.bottomAnchor, constant: -12),
+                st.leadingAnchor.constraint(equalTo: the.leadingAnchor, constant: 14),
+                st.trailingAnchor.constraint(equalTo: the.trailingAnchor, constant: -14)
+            ])
+            ngan.addArrangedSubview(the)
+        }
+
+        let nutXoa = UIButton(type: .system)
+        var cfgXoa = UIButton.Configuration.plain()
+        cfgXoa.title = "Xóa dòng này"
+        cfgXoa.image = UIImage(systemName: "trash", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
+        cfgXoa.imagePadding = 6
+        cfgXoa.baseForegroundColor = mau.rose
+        nutXoa.configuration = cfgXoa
+        nutXoa.backgroundColor = mau.rose.withAlphaComponent(0.10)
+        nutXoa.layer.cornerRadius = 14
+        nutXoa.layer.borderWidth = 1
+        nutXoa.layer.borderColor = mau.rose.withAlphaComponent(0.28).cgColor
+        nutXoa.heightAnchor.constraint(equalToConstant: 46).isActive = true
+        nutXoa.addAction(UIAction { [weak self] _ in
+            self?.dismiss(animated: true) {
+                self?.khiXoaDong()
+            }
+        }, for: .touchUpInside)
+        ngan.addArrangedSubview(nutXoa)
+
+        NSLayoutConstraint.activate([
+            cuon.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            cuon.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            cuon.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            cuon.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+
+            ngan.topAnchor.constraint(equalTo: cuon.contentLayoutGuide.topAnchor, constant: 14),
+            ngan.bottomAnchor.constraint(equalTo: cuon.contentLayoutGuide.bottomAnchor, constant: -28),
+            ngan.leadingAnchor.constraint(equalTo: cuon.frameLayoutGuide.leadingAnchor, constant: 16),
+            ngan.trailingAnchor.constraint(equalTo: cuon.frameLayoutGuide.trailingAnchor, constant: -16)
+        ])
+    }
+
+    @objc private func dongSheet() {
+        dismiss(animated: true)
+    }
+}
+
+// MARK: - Bottom Sheet Thêm Dòng Mới (+ Dòng)
+
+private final class ManHinhThemDongXuongCan: UIViewController {
+    private let bang: BangXuongCan
+    private let khiLuu: (DongXuongCan) -> Void
+    private var cacONhap: [(idCot: String, o: UITextView)] = []
+
+    init(bang: BangXuongCan, khiLuu: @escaping (DongXuongCan) -> Void) {
+        self.bang = bang
+        self.khiLuu = khiLuu
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Khong ho tro coder") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let mau = MauXuongCan(toi: KhoDuLieu.dungChung.caiDat.giaoDienToi)
+        view.backgroundColor = mau.nen
+        navigationItem.title = "Thêm Dòng Mới"
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Hủy", style: .plain, target: self, action: #selector(huy))
+
+        let bLuu = UIButton(type: .system)
+        bLuu.setTitle("Lưu", for: .normal)
+        bLuu.titleLabel?.font = .systemFont(ofSize: 13.5, weight: .bold)
+        bLuu.setTitleColor(.white, for: .normal)
+        bLuu.backgroundColor = mau.forge
+        bLuu.layer.cornerRadius = 14
+        bLuu.contentEdgeInsets = UIEdgeInsets(top: 6, left: 16, bottom: 6, right: 16)
+        bLuu.addTarget(self, action: #selector(luu), for: .touchUpInside)
+        navigationItem.rightBarButtonItem = UIBarButtonItem(customView: bLuu)
+
+        let cuon = UIScrollView()
+        cuon.keyboardDismissMode = .interactive
+        cuon.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(cuon)
+
+        let ngan = UIStackView()
+        ngan.axis = .vertical
+        ngan.spacing = 14
+        ngan.translatesAutoresizingMaskIntoConstraints = false
+        cuon.addSubview(ngan)
+
+        let cacCotChu = bang.cot.sorted { $0.thuTu < $1.thuTu }.filter { $0.loai == .chu }
+        for (idx, cot) in cacCotChu.enumerated() {
+            let lb = UILabel()
+            lb.text = cot.tenCot.uppercased()
+            lb.font = .systemFont(ofSize: 11, weight: .bold)
+            lb.textColor = idx == 0 ? mau.forge : mau.chuPhu
+
+            let tv = UITextView()
+            tv.font = idx == 0 ? .systemFont(ofSize: 15, weight: .semibold) : .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
+            tv.textColor = mau.chuChinh
+            tv.backgroundColor = mau.the
+            tv.layer.cornerRadius = 12
+            tv.layer.borderWidth = 1
+            tv.layer.borderColor = mau.vien.cgColor
+            tv.textContainerInset = UIEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
+            tv.heightAnchor.constraint(equalToConstant: idx == 0 ? 44 : 76).isActive = true
+
+            cacONhap.append((cot.id, tv))
+            let nhom = UIStackView(arrangedSubviews: [lb, tv])
+            nhom.axis = .vertical
+            nhom.spacing = 5
+            ngan.addArrangedSubview(nhom)
+        }
+
+        let lbGhiChuAnh = UILabel()
+        lbGhiChuAnh.text = "Mẹo: Sau khi lưu dòng, anh có thể chạm trực tiếp vào ô camera trên thẻ để chụp hoặc chọn ảnh Hộp 1."
+        lbGhiChuAnh.font = .systemFont(ofSize: 12)
+        lbGhiChuAnh.textColor = mau.chuPhu
+        lbGhiChuAnh.numberOfLines = 0
+        ngan.addArrangedSubview(lbGhiChuAnh)
+
+        NSLayoutConstraint.activate([
+            cuon.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            cuon.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            cuon.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            cuon.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+
+            ngan.topAnchor.constraint(equalTo: cuon.contentLayoutGuide.topAnchor, constant: 16),
+            ngan.bottomAnchor.constraint(equalTo: cuon.contentLayoutGuide.bottomAnchor, constant: -40),
+            ngan.leadingAnchor.constraint(equalTo: cuon.frameLayoutGuide.leadingAnchor, constant: 16),
+            ngan.trailingAnchor.constraint(equalTo: cuon.frameLayoutGuide.trailingAnchor, constant: -16)
+        ])
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        cacONhap.first?.o.becomeFirstResponder()
+    }
+
+    @objc private func huy() {
+        dismiss(animated: true)
+    }
+
+    @objc private func luu() {
+        var dongMoi = DongXuongCan(capNhatLuc: Date())
+        for muc in cacONhap {
+            let txt = muc.o.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !txt.isEmpty {
+                dongMoi.giaTri[muc.idCot] = GiaTriOXuongCan(vanBan: txt, anh: nil)
+            }
+        }
+        khiLuu(dongMoi)
+        dismiss(animated: true)
     }
 }
 
@@ -1006,8 +2301,8 @@ final class ManHinhNhapVanBanO: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let mau = KhoDuLieu.dungChung.mauSac
-        view.backgroundColor = mau.card
+        let mau = MauXuongCan(toi: KhoDuLieu.dungChung.caiDat.giaoDienToi)
+        view.backgroundColor = mau.nen
         navigationItem.title = tenCot
 
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Hủy", style: .plain, target: self, action: #selector(huy))
@@ -1015,20 +2310,20 @@ final class ManHinhNhapVanBanO: UIViewController {
 
         oVanBan.text = giaTriBanDau
         oVanBan.font = .systemFont(ofSize: 16)
-        oVanBan.textColor = mau.text
-        oVanBan.backgroundColor = mau.iconBg
-        oVanBan.layer.cornerRadius = 10
+        oVanBan.textColor = mau.chuChinh
+        oVanBan.backgroundColor = mau.the
+        oVanBan.layer.cornerRadius = 14
         oVanBan.layer.borderWidth = 1
-        oVanBan.layer.borderColor = mau.border.cgColor
-        oVanBan.textContainerInset = UIEdgeInsets(top: 10, left: 8, bottom: 10, right: 8)
+        oVanBan.layer.borderColor = mau.vien.cgColor
+        oVanBan.textContainerInset = UIEdgeInsets(top: 12, left: 10, bottom: 12, right: 10)
         oVanBan.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(oVanBan)
 
         NSLayoutConstraint.activate([
-            oVanBan.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 12),
-            oVanBan.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 14),
-            oVanBan.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
-            oVanBan.heightAnchor.constraint(equalToConstant: 180)
+            oVanBan.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 14),
+            oVanBan.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
+            oVanBan.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
+            oVanBan.heightAnchor.constraint(equalToConstant: 190)
         ])
     }
 
@@ -1126,7 +2421,7 @@ final class ManHinhXemAnhToanManHinh: UIViewController, UIScrollViewDelegate {
     }
 }
 
-// MARK: - Màn hình Kết Nối Google Drive Trực Tiếp Qua OAuth 2.0 (Không Dùng Script)
+// MARK: - Màn hình Kết Nối Google Drive Trực Tiếp Qua OAuth 2.0
 
 final class ManHinhCauHinhDriveXuongCan: UIViewController {
     private let oClientId = UITextField()
@@ -1137,8 +2432,8 @@ final class ManHinhCauHinhDriveXuongCan: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let mau = KhoDuLieu.dungChung.mauSac
-        view.backgroundColor = mau.bg
+        let mau = MauXuongCan(toi: KhoDuLieu.dungChung.caiDat.giaoDienToi)
+        view.backgroundColor = mau.nen
         navigationItem.title = "Kết nối Google Drive (OAuth 2.0)"
 
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Đóng", style: .plain, target: self, action: #selector(dong))
@@ -1164,14 +2459,16 @@ final class ManHinhCauHinhDriveXuongCan: UIViewController {
 
         var chTest = UIButton.Configuration.filled()
         chTest.title = "🧪 Test thử tải 1 ảnh lên Google Drive"
-        chTest.baseBackgroundColor = mau.success
+        chTest.baseBackgroundColor = mau.emerald
+        chTest.cornerStyle = .medium
         nutTestDrive.configuration = chTest
+        nutTestDrive.heightAnchor.constraint(equalToConstant: 44).isActive = true
         nutTestDrive.addTarget(self, action: #selector(testTaiAnhLenDrive), for: .touchUpInside)
 
         let hopHuongDan = UILabel()
         hopHuongDan.numberOfLines = 0
         hopHuongDan.font = .systemFont(ofSize: 12.5)
-        hopHuongDan.textColor = mau.subText
+        hopHuongDan.textColor = mau.chuPhu
         hopHuongDan.text = """
         📌 CÁCH LẤY THÔNG TIN OAUTH 2.0 GOOGLE DRIVE (KHÔNG DÙNG SCRIPT):
         1. Vào console.cloud.google.com -> APIs & Services -> Library -> bật "Google Drive API".
@@ -1183,10 +2480,10 @@ final class ManHinhCauHinhDriveXuongCan: UIViewController {
         """
 
         [
-            taoNhomONhap("1. OAuth Client ID:", oClientId, goiY: "...apps.googleusercontent.com"),
-            taoNhomONhap("2. OAuth Client Secret:", oClientSecret, goiY: "GOCSPX-..."),
-            taoNhomONhap("3. OAuth Refresh Token (hoặc Access Token ya29...):", oRefreshToken, goiY: "1//04..."),
-            taoNhomONhap("4. Link hoặc ID Thư mục Google Drive (Tùy chọn):", oFolderId, goiY: "Để trống sẽ lưu vào thư mục gốc Drive"),
+            taoNhomONhap("1. OAuth Client ID:", oClientId, goiY: "...apps.googleusercontent.com", mau: mau),
+            taoNhomONhap("2. OAuth Client Secret:", oClientSecret, goiY: "GOCSPX-...", mau: mau),
+            taoNhomONhap("3. OAuth Refresh Token (hoặc Access Token ya29...):", oRefreshToken, goiY: "1//04...", mau: mau),
+            taoNhomONhap("4. Link hoặc ID Thư mục Google Drive (Tùy chọn):", oFolderId, goiY: "Để trống sẽ lưu vào thư mục gốc Drive", mau: mau),
             nutTestDrive,
             hopHuongDan
         ].forEach { ngan.addArrangedSubview($0) }
@@ -1197,32 +2494,37 @@ final class ManHinhCauHinhDriveXuongCan: UIViewController {
             cuon.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             cuon.trailingAnchor.constraint(equalTo: view.trailingAnchor),
 
-            ngan.topAnchor.constraint(equalTo: cuon.contentLayoutGuide.topAnchor, constant: 14),
-            ngan.bottomAnchor.constraint(equalTo: cuon.contentLayoutGuide.bottomAnchor, constant: -24),
-            ngan.leadingAnchor.constraint(equalTo: cuon.frameLayoutGuide.leadingAnchor, constant: 14),
-            ngan.trailingAnchor.constraint(equalTo: cuon.frameLayoutGuide.trailingAnchor, constant: -14)
+            ngan.topAnchor.constraint(equalTo: cuon.contentLayoutGuide.topAnchor, constant: 16),
+            ngan.bottomAnchor.constraint(equalTo: cuon.contentLayoutGuide.bottomAnchor, constant: -28),
+            ngan.leadingAnchor.constraint(equalTo: cuon.frameLayoutGuide.leadingAnchor, constant: 16),
+            ngan.trailingAnchor.constraint(equalTo: cuon.frameLayoutGuide.trailingAnchor, constant: -16)
         ])
     }
 
-    private func taoNhomONhap(_ tieuDe: String, _ tf: UITextField, goiY: String) -> UIStackView {
-        let mau = KhoDuLieu.dungChung.mauSac
+    private func taoNhomONhap(_ tieuDe: String, _ tf: UITextField, goiY: String, mau: MauXuongCan) -> UIStackView {
         let lb = UILabel()
         lb.text = tieuDe
         lb.font = .systemFont(ofSize: 12.5, weight: .semibold)
-        lb.textColor = mau.text
+        lb.textColor = mau.chuChinh
 
-        tf.borderStyle = .roundedRect
-        tf.backgroundColor = mau.card
-        tf.textColor = mau.text
-        tf.font = .systemFont(ofSize: 13)
+        tf.borderStyle = .none
+        tf.backgroundColor = mau.the
+        tf.textColor = mau.chuChinh
+        tf.layer.cornerRadius = 11
+        tf.layer.borderWidth = 1
+        tf.layer.borderColor = mau.vien.cgColor
+        tf.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
         tf.placeholder = goiY
         tf.autocapitalizationType = .none
         tf.autocorrectionType = .no
         tf.clearButtonMode = .whileEditing
+        tf.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 40))
+        tf.leftViewMode = .always
+        tf.heightAnchor.constraint(equalToConstant: 42).isActive = true
 
         let st = UIStackView(arrangedSubviews: [lb, tf])
         st.axis = .vertical
-        st.spacing = 4
+        st.spacing = 5
         return st
     }
 
