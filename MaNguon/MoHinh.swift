@@ -1761,7 +1761,7 @@ final class KhoDuLieu {
             let truoc = d
             d.chuanHoaKeyDrive()
             caiDat = d
-            if d.geminiApiKey != truoc.geminiApiKey || d.urlWebAppDrive != truoc.urlWebAppDrive {
+            if d.driveClientId != truoc.driveClientId || d.driveClientSecret != truoc.driveClientSecret {
                 DispatchQueue.global(qos: .utility).async {
                     tm.ghi(d, vao: tm.tepCaiDat)
                 }
