@@ -388,10 +388,15 @@ final class BoDocTapTinThucDon {
                 let sangSua = hangMon[1]
                 let buaSang = [sangMon, sangSua].filter { !$0.isEmpty }.joined(separator: " / ")
 
-                let td1Chinh = hangMon[2]
-                let td1Phu = hangMon[3]
-                let td2Chinh = hangMon[4]
-                let td2Phu = hangMon[5]
+                let dungChungTrua = Array(hangMon[6...9])
+                let td1Chinh = ([hangMon[2], hangMon[3]] + dungChungTrua)
+                    .filter { !$0.isEmpty }
+                    .joined(separator: "; ")
+                let td1Phu = ""
+                let td2Chinh = ([hangMon[4], hangMon[5]] + dungChungTrua)
+                    .filter { !$0.isEmpty }
+                    .joined(separator: "; ")
+                let td2Phu = ""
                 let truaCT = hangMon[10]
 
                 let chieuToi = hangMon[11...15]
@@ -1691,18 +1696,28 @@ final class ManHinhThucDon: UIViewController, UITableViewDataSource, UITableView
         themDongMon(nhan: "🍱 Trưa - Cải thiện", giaTri: muc.truaCaiThien, mauNhan: mau.primary)
 
         if !muc.td1MonChinh.isEmpty || !muc.td1MonPhu.isEmpty {
-            let chiTietTD1 = [
-                muc.td1MonChinh.isEmpty ? nil : "Chính: \(muc.td1MonChinh)",
-                muc.td1MonPhu.isEmpty ? nil : "Phụ: \(muc.td1MonPhu)"
-            ].compactMap { $0 }.joined(separator: "  •  ")
+            let chiTietTD1: String
+            if muc.td1MonPhu.isEmpty && muc.td1MonChinh.contains(";") {
+                chiTietTD1 = muc.td1MonChinh
+            } else {
+                chiTietTD1 = [
+                    muc.td1MonChinh.isEmpty ? nil : "Chính: \(muc.td1MonChinh)",
+                    muc.td1MonPhu.isEmpty ? nil : "Phụ: \(muc.td1MonPhu)"
+                ].compactMap { $0 }.joined(separator: "  •  ")
+            }
             themDongMon(nhan: "🍛 Trưa - Thực đơn 1", giaTri: chiTietTD1, mauNhan: mau.primary)
         }
 
         if !muc.td2MonChinh.isEmpty || !muc.td2MonPhu.isEmpty {
-            let chiTietTD2 = [
-                muc.td2MonChinh.isEmpty ? nil : "Chính: \(muc.td2MonChinh)",
-                muc.td2MonPhu.isEmpty ? nil : "Phụ: \(muc.td2MonPhu)"
-            ].compactMap { $0 }.joined(separator: "  •  ")
+            let chiTietTD2: String
+            if muc.td2MonPhu.isEmpty && muc.td2MonChinh.contains(";") {
+                chiTietTD2 = muc.td2MonChinh
+            } else {
+                chiTietTD2 = [
+                    muc.td2MonChinh.isEmpty ? nil : "Chính: \(muc.td2MonChinh)",
+                    muc.td2MonPhu.isEmpty ? nil : "Phụ: \(muc.td2MonPhu)"
+                ].compactMap { $0 }.joined(separator: "  •  ")
+            }
             themDongMon(nhan: "🍛 Trưa - Thực đơn 2", giaTri: chiTietTD2, mauNhan: UIColor(red: 0.05, green: 0.60, blue: 0.55, alpha: 1))
         }
 
