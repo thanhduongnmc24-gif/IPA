@@ -834,7 +834,11 @@ final class ManHinhThucDon: UIViewController, UITableViewDataSource, UITableView
             target: self,
             action: #selector(bamThuThongBao)
         )
-        navigationItem.leftBarButtonItem = nutThuThongBao
+        var danhSachTrai = navigationItem.leftBarButtonItems ?? []
+        if !danhSachTrai.contains(where: { $0.action == #selector(bamThuThongBao) }) {
+            danhSachTrai.append(nutThuThongBao)
+        }
+        navigationItem.leftBarButtonItems = danhSachTrai
 
         let nutMenu = UIBarButtonItem(
             image: UIImage(systemName: "ellipsis.circle"),
@@ -842,19 +846,7 @@ final class ManHinhThucDon: UIViewController, UITableViewDataSource, UITableView
             target: self,
             action: #selector(moMenuTuyChon)
         )
-        let nutThem = UIBarButtonItem(
-            image: UIImage(systemName: "plus.circle.fill"),
-            style: .plain,
-            target: self,
-            action: #selector(bamThemNgayThucDon)
-        )
-        let nutNhapFile = UIBarButtonItem(
-            image: UIImage(systemName: "folder.badge.plus"),
-            style: .done,
-            target: self,
-            action: #selector(bamChonTepThucDon)
-        )
-        navigationItem.rightBarButtonItems = [nutMenu, nutThem, nutNhapFile]
+        navigationItem.rightBarButtonItems = [nutMenu]
 
         taoGiaoDien()
         capNhatGiaoDien()

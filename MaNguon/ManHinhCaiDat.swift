@@ -1,5 +1,6 @@
 import UIKit
 import PhotosUI
+import UniformTypeIdentifiers
 
 // MARK: - Bảng màu hiện đại cho Cài Đặt (Hỗ trợ Light & Dark Mode trực tiếp)
 
@@ -1789,16 +1790,52 @@ final class ManHinhCaiDat: UIViewController, PHPickerViewControllerDelegate, UIS
 
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
-        guard let provider = results.first?.itemProvider,
-              provider.canLoadObject(ofClass: UIImage.self) else { return }
-        provider.loadObject(ofClass: UIImage.self) { [weak self] obj, _ in
-            guard let img = obj as? UIImage,
-                  let data = img.jpegData(compressionQuality: 0.82) else { return }
-            try? data.write(to: ThuMucDuLieu.dungChung.tepHinhNenKinh, options: .atomic)
+        guard let provider = results.first?.itemProvider else { return }
+
+        let luuAnhNen: (UIImage) -> Void = { [weak self] img in
+            let maxCanh: CGFloat = 1800
+            let anhDaNen: UIImage
+            if max(img.size.width, img.size.height) > maxCanh {
+                let tiLe = maxCanh / max(img.size.width, img.size.height)
+                let kichThuocMoi = CGSize(width: img.size.width * tiLe, height: img.size.height * tiLe)
+                let renderer = UIGraphicsImageRenderer(size: kichThuocMoi)
+                anhDaNen = renderer.image { _ in
+                    img.draw(in: CGRect(origin: .zero, size: kichThuocMoi))
+                }
+            } else {
+                anhDaNen = img
+            }
+            guard let data = anhDaNen.jpegData(compressionQuality: 0.85) else { return }
+            let urlDich = ThuMucDuLieu.dungChung.tepHinhNenKinh
+            try? FileManager.default.createDirectory(
+                at: urlDich.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try? data.write(to: urlDich, options: .atomic)
             DispatchQueue.main.async {
                 NotificationCenter.default.post(name: .caiDatThayDoi, object: nil)
                 self?.veGiaoDien()
                 self?.hienToast("Đã cập nhật ảnh nền cho Giao diện Kính!")
+            }
+        }
+
+        if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+            provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in
+                if let data, let img = UIImage(data: data) {
+                    luuAnhNen(img)
+                } else if provider.canLoadObject(ofClass: UIImage.self) {
+                    provider.loadObject(ofClass: UIImage.self) { obj, _ in
+                        if let img = obj as? UIImage {
+                            luuAnhNen(img)
+                        }
+                    }
+                }
+            }
+        } else if provider.canLoadObject(ofClass: UIImage.self) {
+            provider.loadObject(ofClass: UIImage.self) { obj, _ in
+                if let img = obj as? UIImage {
+                    luuAnhNen(img)
+                }
             }
         }
     }
