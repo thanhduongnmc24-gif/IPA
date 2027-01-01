@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import Photos
 
-// MARK: - Trợ giúp tự động sao chép Nội dung Báo cáo khi chia sẻ Zalo / Facebook
+// MARK: - Trợ giúp tự động sao chép Nội dung Báo cáo & xuất tệp JPEG chuẩn cho Zalo Share Extension
 
 private enum TroGiupBaoCaoChiaSe {
     @discardableResult
@@ -25,6 +25,45 @@ private enum TroGiupBaoCaoChiaSe {
             UIPasteboard.general.string = vanBan
         }
         return vanBan
+    }
+
+    /// Xuất danh sách UIImage thành các tệp .jpg tạm có kích thước tối ưu để Zalo gom gửi chung 1 cụm ảnh + 1 lời nhắn duy nhất
+    static func xuatTepTamChoChiaSe(images: [UIImage]) -> [URL] {
+        let fm = FileManager.default
+        let thuMucTam = fm.temporaryDirectory.appendingPathComponent("TimeMarkShareBatch", isDirectory: true)
+        try? fm.removeItem(at: thuMucTam)
+        try? fm.createDirectory(at: thuMucTam, withIntermediateDirectories: true)
+
+        let dauThoiGian = Int(Date().timeIntervalSince1970)
+        var ketQua: [URL] = []
+
+        for (idx, img) in images.enumerated() {
+            let anhChuan = thuNhoNeuCan(img, maxCanh: 2048)
+            guard let data = anhChuan.jpegData(compressionQuality: 0.88) else { continue }
+            let tenTep = String(format: "TimeMark_%d_%02d.jpg", dauThoiGian, idx + 1)
+            let url = thuMucTam.appendingPathComponent(tenTep)
+            if (try? data.write(to: url, options: .atomic)) != nil {
+                ketQua.append(url)
+            }
+        }
+        return ketQua
+    }
+
+    private static func thuNhoNeuCan(_ img: UIImage, maxCanh: CGFloat) -> UIImage {
+        let maxHienTai = max(img.size.width, img.size.height)
+        guard maxHienTai > maxCanh else { return img }
+        let tiLe = maxCanh / maxHienTai
+        let kichThuocMoi = CGSize(
+            width: max(1, round(img.size.width * tiLe)),
+            height: max(1, round(img.size.height * tiLe))
+        )
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1.0
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: kichThuocMoi, format: format)
+        return renderer.image { _ in
+            img.draw(in: CGRect(origin: .zero, size: kichThuocMoi))
+        }
     }
 }
 
@@ -240,7 +279,10 @@ private struct XemPhongToAnhThuVien: View {
                     if let img = fullImage {
                         TroGiupBaoCaoChiaSe.saoChepNoiDungBaoCaoHienTai()
                         onCopiedToast("Đã copy nội dung báo cáo — Dán vào Zalo để gửi")
-                        ShareHelper.presentShareSheet(items: [img])
+                        let urls = TroGiupBaoCaoChiaSe.xuatTepTamChoChiaSe(images: [img])
+                        if !urls.isEmpty {
+                            ShareHelper.presentShareSheet(items: urls)
+                        }
                     }
                 } label: {
                     Label("Chia sẻ Zalo (Tự copy báo cáo)", systemImage: "square.and.arrow.up")
@@ -276,7 +318,7 @@ private struct AssetPreviewWrapper: Identifiable {
     let asset: PHAsset
 }
 
-// MARK: - Màn hình Bộ sưu tập Ảnh (Hỗ trợ xem toàn bộ Thư viện iPhone + Ảnh TimeMark & tự copy Báo cáo khi chia sẻ)
+// MARK: - Màn hình Bộ sưu tập Ảnh (Hỗ trợ xem toàn bộ Thư viện iPhone + Ảnh TimeMark & gom gửi nhiều ảnh Zalo)
 
 struct AppPhotoGallerySheet: View {
     enum NguonAnh: Int, CaseIterable {
@@ -487,7 +529,7 @@ struct AppPhotoGallerySheet: View {
     private var selectionStatusBanner: some View {
         HStack(spacing: 6) {
             Image(systemName: tongSoDaChon == 0 ? "doc.on.clipboard.fill" : "checkmark.circle.fill")
-                .foregroundColor(tongSoDaChon == 0 ? Color(red: 0.98, green: 0.42, blue: 0.0) : Color(red: 0.98, green: 0.42, blue: 0.0))
+                .foregroundColor(Color(red: 0.98, green: 0.42, blue: 0.0))
                 .font(.system(size: 13, weight: .semibold))
 
             Text(
@@ -623,7 +665,7 @@ struct AppPhotoGallerySheet: View {
                         Text(
                             tongSoDaChon == 0
                                 ? "Chọn ảnh để chia sẻ Zalo (Tự copy báo cáo)"
-                                : (isPreparingShare ? "Đang mở chia sẻ..." : "Chia sẻ \(tongSoDaChon) ảnh (Đã copy báo cáo)")
+                                : (isPreparingShare ? "Đang gom ảnh chia sẻ..." : "Chia sẻ \(tongSoDaChon) ảnh (Đã copy báo cáo)")
                         )
                         .font(.subheadline.weight(.bold))
                         .lineLimit(1)
@@ -654,18 +696,22 @@ struct AppPhotoGallerySheet: View {
         TroGiupBaoCaoChiaSe.saoChepNoiDungBaoCaoHienTai()
         hienToastCopy("✓ Đã copy nội dung báo cáo — Dán vào Zalo để gửi")
 
+        let xuLyVaMoBangChiaSe: ([UIImage]) -> Void = { imagesToShare in
+            DispatchQueue.global(qos: .userInitiated).async {
+                // Xuất thành tệp .jpg URL thay vì truyền mảng UIImage thô để Zalo gom tất cả thành 1 lần gửi duy nhất
+                let fileURLs = TroGiupBaoCaoChiaSe.xuatTepTamChoChiaSe(images: imagesToShare)
+                DispatchQueue.main.async {
+                    isPreparingShare = false
+                    guard !fileURLs.isEmpty else { return }
+                    ShareHelper.presentShareSheet(items: fileURLs)
+                }
+            }
+        }
+
         if nguonDangXem == .tatCaThuVien {
-            thuVien.taiAnhGocChoChiaSe(assetIDs: selectedLibraryIDs) { imagesToShare in
-                isPreparingShare = false
-                guard !imagesToShare.isEmpty else { return }
-                ShareHelper.presentShareSheet(items: imagesToShare)
-            }
+            thuVien.taiAnhGocChoChiaSe(assetIDs: selectedLibraryIDs, completion: xuLyVaMoBangChiaSe)
         } else {
-            capturedStore.prepareImagesForSharing(ids: selectedIDs) { imagesToShare in
-                isPreparingShare = false
-                guard !imagesToShare.isEmpty else { return }
-                ShareHelper.presentShareSheet(items: imagesToShare)
-            }
+            capturedStore.prepareImagesForSharing(ids: selectedIDs, completion: xuLyVaMoBangChiaSe)
         }
     }
 
@@ -747,7 +793,10 @@ struct SinglePhotoPreviewSheet: View {
                     Button {
                         if let img = fullImage ?? capturedStore.thumbnailImage(for: item) {
                             TroGiupBaoCaoChiaSe.saoChepNoiDungBaoCaoHienTai()
-                            ShareHelper.presentShareSheet(items: [img])
+                            let urls = TroGiupBaoCaoChiaSe.xuatTepTamChoChiaSe(images: [img])
+                            if !urls.isEmpty {
+                                ShareHelper.presentShareSheet(items: urls)
+                            }
                         }
                     } label: {
                         Label("Chia sẻ (Tự copy báo cáo)", systemImage: "square.and.arrow.up")
