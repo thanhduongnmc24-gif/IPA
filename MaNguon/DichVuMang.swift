@@ -891,8 +891,10 @@ final class DichVuSupabase {
                 cd.thuTuTab = CaiDatUngDung.chuanHoaDanhSachTab(tabOrd).map(\.rawValue)
             }
         }
-        if let glassUI = backup["GLASS_UI_ENABLED"] as? Bool {
+        let daCoKieuMenuCucBo = (UserDefaults.standard.object(forKey: "SAVED_GLASS_UI_V1") != nil)
+        if !daCoKieuMenuCucBo, let glassUI = backup["GLASS_UI_ENABLED"] as? Bool {
             cd.giaoDienKinh = glassUI
+            UserDefaults.standard.set(glassUI, forKey: "SAVED_GLASS_UI_V1")
         }
         if let menuNotif = backup["MENU_NOTIF_ENABLED"] as? Bool {
             cd.batThongBaoThucDon = menuNotif

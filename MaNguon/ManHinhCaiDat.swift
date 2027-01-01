@@ -715,8 +715,11 @@ final class ManHinhCaiDat: UIViewController, PHPickerViewControllerDelegate, UIS
             chonPhai: banNhap.giaoDienKinh,
             mau: mau
         ) { [weak self] chonKinh in
-            self?.banNhap.giaoDienKinh = chonKinh
-            self?.veGiaoDien()
+            guard let self else { return }
+            self.banNhap.giaoDienKinh = chonKinh
+            UserDefaults.standard.set(chonKinh, forKey: "SAVED_GLASS_UI_V1")
+            KhoDuLieu.dungChung.luuCaiDat(self.banNhap)
+            self.veGiaoDien()
         }
         let cumKieu = UIStackView(arrangedSubviews: [lbKieu, segKieu])
         cumKieu.axis = .vertical

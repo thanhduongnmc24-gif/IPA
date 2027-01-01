@@ -11,8 +11,6 @@ extension LoaiTabUngDung {
             return (UIColor(red: 0.24, green: 0.42, blue: 0.96, alpha: 1), UIColor(red: 0.10, green: 0.18, blue: 0.58, alpha: 1))
         case .lenhSanXuat:
             return (UIColor(red: 0.08, green: 0.68, blue: 0.82, alpha: 1), UIColor(red: 0.05, green: 0.40, blue: 0.72, alpha: 1))
-        case .baoCao:
-            return (UIColor(red: 0.14, green: 0.74, blue: 0.52, alpha: 1), UIColor(red: 0.05, green: 0.48, blue: 0.38, alpha: 1))
         case .calendar:
             return (UIColor(red: 0.96, green: 0.32, blue: 0.34, alpha: 1), UIColor(red: 0.76, green: 0.14, blue: 0.22, alpha: 1))
         case .ngayGioSuKien:

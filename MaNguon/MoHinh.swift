@@ -1208,7 +1208,6 @@ enum LoaiTabUngDung: String, Codable, CaseIterable {
     case xuongCan = "xuongCan"
     case troLyCan = "troLyCan"
     case lenhSanXuat = "lenhSanXuat"
-    case baoCao = "baoCao"
     case calendar = "calendar"
     case ngayGioSuKien = "ngayGioSuKien"
     case thucDon = "thucDon"
@@ -1228,7 +1227,6 @@ enum LoaiTabUngDung: String, Codable, CaseIterable {
         case .xuongCan: return "Xưởng Cán"
         case .troLyCan: return "Trợ Lý Cán"
         case .lenhSanXuat: return "Lệnh SX"
-        case .baoCao: return "Báo cáo"
         case .calendar: return "Lịch"
         case .ngayGioSuKien: return "Ngày giỗ & Sự kiện"
         case .thucDon: return "Thực đơn"
@@ -1246,7 +1244,6 @@ enum LoaiTabUngDung: String, Codable, CaseIterable {
         case .xuongCan: return "Tab Xưởng Cán"
         case .troLyCan: return "Tab Trợ Lý Cán (AI)"
         case .lenhSanXuat: return "Tab Lệnh sản xuất (OCR)"
-        case .baoCao: return "Tab Báo cáo (TBM)"
         case .calendar: return "Tab Lịch làm việc"
         case .ngayGioSuKien: return "Tab Ngày giỗ & Sự kiện 🕯️"
         case .thucDon: return "Tab Thực đơn 🍱"
@@ -1264,7 +1261,6 @@ enum LoaiTabUngDung: String, Codable, CaseIterable {
         case .xuongCan: return "tablecells"
         case .troLyCan: return "wrench.and.screwdriver"
         case .lenhSanXuat: return "doc.text.viewfinder"
-        case .baoCao: return "list.clipboard"
         case .calendar: return "calendar"
         case .ngayGioSuKien: return "calendar.badge.clock"
         case .thucDon: return "fork.knife"
@@ -1281,7 +1277,6 @@ enum LoaiTabUngDung: String, Codable, CaseIterable {
         switch self {
         case .xuongCan: return 0
         case .lenhSanXuat: return 1
-        case .baoCao: return 2
         case .calendar: return 3
         case .thucDon: return 4
         case .notes: return 5
@@ -1300,7 +1295,6 @@ struct TrangThaiTab: Codable, Hashable {
     var xuongCan: Bool = true
     var troLyCan: Bool = true
     var lenhSanXuat: Bool = true
-    var baoCao: Bool = true
     var calendar: Bool = true
     var ngayGioSuKien: Bool = true
     var thucDon: Bool = true
@@ -1314,7 +1308,6 @@ struct TrangThaiTab: Codable, Hashable {
         xuongCan: Bool = true,
         troLyCan: Bool = true,
         lenhSanXuat: Bool = true,
-        baoCao: Bool = true,
         calendar: Bool = true,
         ngayGioSuKien: Bool = true,
         thucDon: Bool = true,
@@ -1327,7 +1320,6 @@ struct TrangThaiTab: Codable, Hashable {
         self.xuongCan = xuongCan
         self.troLyCan = troLyCan
         self.lenhSanXuat = lenhSanXuat
-        self.baoCao = baoCao
         self.calendar = calendar
         self.ngayGioSuKien = ngayGioSuKien
         self.thucDon = thucDon
@@ -1339,7 +1331,7 @@ struct TrangThaiTab: Codable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case xuongCan, troLyCan, lenhSanXuat, baoCao, calendar, ngayGioSuKien, thucDon, notes, sheets, media, reminders, timeMark
+        case xuongCan, troLyCan, lenhSanXuat, calendar, ngayGioSuKien, thucDon, notes, sheets, media, reminders, timeMark
     }
 
     init(from decoder: Decoder) throws {
@@ -1347,7 +1339,6 @@ struct TrangThaiTab: Codable, Hashable {
         self.xuongCan = (try? c.decodeIfPresent(Bool.self, forKey: .xuongCan)) ?? true
         self.troLyCan = (try? c.decodeIfPresent(Bool.self, forKey: .troLyCan)) ?? true
         self.lenhSanXuat = (try? c.decodeIfPresent(Bool.self, forKey: .lenhSanXuat)) ?? true
-        self.baoCao = (try? c.decodeIfPresent(Bool.self, forKey: .baoCao)) ?? true
         self.calendar = (try? c.decodeIfPresent(Bool.self, forKey: .calendar)) ?? true
         self.ngayGioSuKien = (try? c.decodeIfPresent(Bool.self, forKey: .ngayGioSuKien)) ?? true
         self.thucDon = (try? c.decodeIfPresent(Bool.self, forKey: .thucDon)) ?? true
@@ -1363,7 +1354,6 @@ struct TrangThaiTab: Codable, Hashable {
         case .xuongCan: return xuongCan
         case .troLyCan: return troLyCan
         case .lenhSanXuat: return lenhSanXuat
-        case .baoCao: return baoCao
         case .calendar: return calendar
         case .ngayGioSuKien: return ngayGioSuKien
         case .thucDon: return thucDon
@@ -1381,7 +1371,6 @@ struct TrangThaiTab: Codable, Hashable {
         case .xuongCan: xuongCan = bat
         case .troLyCan: troLyCan = bat
         case .lenhSanXuat: lenhSanXuat = bat
-        case .baoCao: baoCao = bat
         case .calendar: calendar = bat
         case .ngayGioSuKien: ngayGioSuKien = bat
         case .thucDon: thucDon = bat
@@ -1415,8 +1404,6 @@ struct CaiDatUngDung: Codable {
         for macDinh in LoaiTabUngDung.allCases where !ketQua.contains(macDinh) {
             if macDinh == .troLyCan, let idxXC = ketQua.firstIndex(of: .xuongCan) {
                 ketQua.insert(.troLyCan, at: min(idxXC + 1, ketQua.count))
-            } else if macDinh == .baoCao, let idxLenhSX = ketQua.firstIndex(of: .lenhSanXuat) {
-                ketQua.insert(.baoCao, at: min(idxLenhSX + 1, ketQua.count))
             } else if macDinh == .ngayGioSuKien, let idxCal = ketQua.firstIndex(of: .calendar) {
                 ketQua.insert(.ngayGioSuKien, at: min(idxCal + 1, ketQua.count))
             } else if let idxCaiDat = ketQua.firstIndex(of: .caiDat) {
@@ -1488,7 +1475,11 @@ struct CaiDatUngDung: Codable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.giaoDienToi = (try? c.decodeIfPresent(Bool.self, forKey: .giaoDienToi)) ?? false
-        self.giaoDienKinh = (try? c.decodeIfPresent(Bool.self, forKey: .giaoDienKinh)) ?? false
+        if UserDefaults.standard.object(forKey: "SAVED_GLASS_UI_V1") != nil {
+            self.giaoDienKinh = UserDefaults.standard.bool(forKey: "SAVED_GLASS_UI_V1")
+        } else {
+            self.giaoDienKinh = (try? c.decodeIfPresent(Bool.self, forKey: .giaoDienKinh)) ?? false
+        }
         self.trangThaiTab = (try? c.decodeIfPresent(TrangThaiTab.self, forKey: .trangThaiTab)) ?? TrangThaiTab()
         if let daLuuUD = UserDefaults.standard.stringArray(forKey: "SAVED_TAB_ORDER_V1"), !daLuuUD.isEmpty {
             self.thuTuTab = Self.chuanHoaDanhSachTab(daLuuUD).map(\.rawValue)
@@ -1945,6 +1936,7 @@ final class KhoDuLieu {
         var banChuan = moi
         banChuan.thuTuTab = CaiDatUngDung.chuanHoaDanhSachTab(banChuan.thuTuTab).map(\.rawValue)
         UserDefaults.standard.set(banChuan.thuTuTab, forKey: "SAVED_TAB_ORDER_V1")
+        UserDefaults.standard.set(banChuan.giaoDienKinh, forKey: "SAVED_GLASS_UI_V1")
         banChuan.chuanHoaKeyDrive()
         caiDat = banChuan
 
