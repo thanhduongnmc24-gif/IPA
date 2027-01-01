@@ -10,11 +10,6 @@ final class UyQuyenUngDung: UIResponder, UIApplicationDelegate, UNUserNotificati
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
-        TienIchLich.xinQuyenThongBao()
-        TienIchLich.capNhatTatCaThongBaoLich()
-        TienIchLich.capNhatTatCaThongBaoThucDon()
-        TienIchLich.capNhatTatCaThongBaoLenhSX()
-        TienIchLich.capNhatTatCaThongBaoSuKienNam()
 
         NotificationCenter.default.addObserver(
             self,
@@ -35,6 +30,7 @@ final class UyQuyenUngDung: UIResponder, UIApplicationDelegate, UNUserNotificati
             object: nil
         )
 
+        // Hiển thị giao diện ngay lập tức, không chặn luồng chính bởi thông báo hay đọc tệp nặng
         let w = UIWindow(frame: UIScreen.main.bounds)
         let manHinhGoc = ManHinhGocTabBar()
         w.rootViewController = manHinhGoc
@@ -43,7 +39,17 @@ final class UyQuyenUngDung: UIResponder, UIApplicationDelegate, UNUserNotificati
         w.makeKeyAndVisible()
         cuaSo = w
 
-        DichVuSupabase.dungChung.tuDongKhoiPhucGhiChuNeuCan()
+        // Chạy các tác vụ nền (thông báo & đồng bộ) sau khi dữ liệu cục bộ đã nạp xong và màn hình đã hiển thị
+        KhoDuLieu.dungChung.khiNapXongLanDau {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                TienIchLich.xinQuyenThongBao()
+                TienIchLich.capNhatTatCaThongBaoLich()
+                TienIchLich.capNhatTatCaThongBaoThucDon()
+                TienIchLich.capNhatTatCaThongBaoLenhSX()
+                TienIchLich.capNhatTatCaThongBaoSuKienNam()
+                DichVuSupabase.dungChung.tuDongKhoiPhucGhiChuNeuCan()
+            }
+        }
 
         return true
     }
@@ -53,7 +59,9 @@ final class UyQuyenUngDung: UIResponder, UIApplicationDelegate, UNUserNotificati
     }
 
     @objc private func khiUngDungQuayLai() {
-        TienIchLich.capNhatTatCaThongBaoSuKienNam()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            TienIchLich.capNhatTatCaThongBaoSuKienNam()
+        }
     }
 
     func userNotificationCenter(

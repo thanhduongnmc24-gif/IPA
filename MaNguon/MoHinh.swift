@@ -1681,9 +1681,27 @@ final class ThuMucDuLieu {
         try? FileManager.default.createDirectory(at: thuMucAnhCache, withIntermediateDirectories: true)
     }
 
+    func taoBoGiaiMaAnToan() -> JSONDecoder {
+        let bo = JSONDecoder()
+        bo.dateDecodingStrategy = .custom { decoder in
+            let container = try decoder.singleValueContainer()
+            let str = try container.decode(String.self)
+            if let d = TienIchLich.docNgayISO(str) {
+                return d
+            }
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid date: \(str)")
+        }
+        return bo
+    }
+
     func doc<T: Decodable>(_ loai: T.Type, tu tep: URL) -> T? {
         guard let data = try? Data(contentsOf: tep) else { return nil }
         return try? giaiMa.decode(loai, from: data)
+    }
+
+    func docNen<T: Decodable>(_ loai: T.Type, tu tep: URL, boGiaiMa: JSONDecoder) -> T? {
+        guard let data = try? Data(contentsOf: tep) else { return nil }
+        return try? boGiaiMa.decode(loai, from: data)
     }
 
     func giaiMaDuLieu<T: Decodable>(_ loai: T.Type, tu data: Data) -> T? {
@@ -1720,9 +1738,150 @@ final class KhoDuLieu {
         BangMauChuDe(laToi: caiDat.giaoDienToi)
     }
 
+    private(set) var daNapXongLanDau: Bool = false
+    private var danhSachChoNapXong: [() -> Void] = []
+
+    func khiNapXongLanDau(_ hoanThanh: @escaping () -> Void) {
+        if daNapXongLanDau {
+            hoanThanh()
+        } else {
+            danhSachChoNapXong.append(hoanThanh)
+        }
+    }
+
     private init() {
-        napTatCa()
-        khoiPhucTuAsyncStorageNeuCan()
+        napNhanhKhiKhoiDong()
+    }
+
+    /// Chỉ đọc tệp Cài đặt siêu nhẹ trên luồng chính để mở app tức thì,
+    /// các tệp dữ liệu lớn (đặc biệt Bảng Cán chứa ảnh Base64) được giải mã ở luồng nền.
+    private func napNhanhKhiKhoiDong() {
+        let tm = ThuMucDuLieu.dungChung
+        if var d = tm.doc(CaiDatUngDung.self, tu: tm.tepCaiDat) {
+            let truoc = d
+            d.chuanHoaKeyDrive()
+            caiDat = d
+            if d.geminiApiKey != truoc.geminiApiKey || d.urlWebAppDrive != truoc.urlWebAppDrive {
+                DispatchQueue.global(qos: .utility).async {
+                    tm.ghi(d, vao: tm.tepCaiDat)
+                }
+            }
+        } else {
+            caiDat.chuanHoaKeyDrive()
+            let cdLuu = caiDat
+            DispatchQueue.global(qos: .utility).async {
+                tm.ghi(cdLuu, vao: tm.tepCaiDat)
+            }
+        }
+
+        let caiDatHienTai = caiDat
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let boGiaiMa = tm.taoBoGiaiMaAnToan()
+
+            let lich = tm.docNen([String: GhiChuNgay].self, tu: tm.tepLich, boGiaiMa: boGiaiMa)
+            let ghiChu = tm.docNen([GhiChuNhanh].self, tu: tm.tepGhiChuNhanh, boGiaiMa: boGiaiMa)
+            let nhac = tm.docNen([SuKienNhacNho].self, tu: tm.tepNhacNho, boGiaiMa: boGiaiMa)
+
+            let xuongCanRaw = tm.docNen([BangXuongCan].self, tu: tm.tepXuongCan, boGiaiMa: boGiaiMa)
+            let xuongCan: [BangXuongCan]
+            if let d = xuongCanRaw, !d.isEmpty {
+                xuongCan = Self.sapXepDanhSachBangAZ(d)
+            } else {
+                let cot1 = CotXuongCan(tenCot: "Mã lô / Phôi", loai: .chu, thuTu: 0)
+                let cot2 = CotXuongCan(tenCot: "Thông số cán", loai: .chu, thuTu: 1)
+                let cot3 = CotXuongCan(tenCot: "Ảnh chụp kiểm tra", loai: .anh, thuTu: 2)
+                let cot4 = CotXuongCan(tenCot: "Ghi chú", loai: .chu, thuTu: 3)
+                let dongMau = DongXuongCan(giaTri: [
+                    cot1.id: GiaTriOXuongCan(vanBan: "LO-01", anh: nil),
+                    cot2.id: GiaTriOXuongCan(vanBan: "Đạt chuẩn", anh: nil),
+                    cot4.id: GiaTriOXuongCan(vanBan: "Ca sáng", anh: nil)
+                ])
+                let bangMau = BangXuongCan(
+                    tenBang: "Bảng Cán",
+                    moTa: "",
+                    cot: [cot1, cot2, cot3, cot4],
+                    dong: [dongMau]
+                )
+                xuongCan = [bangMau]
+                tm.ghi(xuongCan, vao: tm.tepXuongCan)
+            }
+
+            let thucDon: DuLieuThucDon
+            if let td = tm.docNen(DuLieuThucDon.self, tu: tm.tepThucDon, boGiaiMa: boGiaiMa),
+               !(td.tenTepNguon == "thuc_don_kip_A_thang_11_2026.xlsx" && td.danhSachNgay.allSatisfy({ $0.td2MonChinh.isEmpty })) {
+                thucDon = td
+            } else {
+                thucDon = DuLieuThucDon.duLieuMauThang11()
+                tm.ghi(thucDon, vao: tm.tepThucDon)
+            }
+
+            let lenhSX: DuLieuLenhSanXuat
+            if let lsx = tm.docNen(DuLieuLenhSanXuat.self, tu: tm.tepLenhSanXuat, boGiaiMa: boGiaiMa) {
+                lenhSX = lsx
+            } else {
+                lenhSX = DuLieuLenhSanXuat.mauHoaPhatDungQuat()
+                tm.ghi(lenhSX, vao: tm.tepLenhSanXuat)
+            }
+
+            let suKien = tm.docNen([SuKienNam].self, tu: tm.tepSuKienNam, boGiaiMa: boGiaiMa)
+
+            let baoCao: DuLieuBaoCaoTBM
+            if let bc = tm.docNen(DuLieuBaoCaoTBM.self, tu: tm.tepBaoCao, boGiaiMa: boGiaiMa) {
+                baoCao = bc
+            } else {
+                let homNay = Date()
+                let kipGoiY = TienIchLich.xacDinhKipTheoLich(
+                    cho: homNay,
+                    caiDatOverride: caiDatHienTai,
+                    ghiChuLichOverride: lich ?? [:],
+                    thucDonOverride: thucDon
+                ).kip
+                let vanBan = DuLieuBaoCaoTBM.taoVanBanMacDinh(kip: kipGoiY, ngay: homNay, diLam: "9", tongSo: "9")
+                baoCao = DuLieuBaoCaoTBM(
+                    kip: kipGoiY,
+                    khoaNgayLuu: TienIchLich.dinhDangKhoaNgay.string(from: homNay),
+                    soNhanVienDiLam: "9",
+                    tongSoNhanVien: "9",
+                    noiDungMau: vanBan
+                )
+                tm.ghi(baoCao, vao: tm.tepBaoCao)
+            }
+
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if let lich, self.ghiChuLich.isEmpty {
+                    self.ghiChuLich = lich
+                }
+                if let ghiChu, self.ghiChuNhanh.isEmpty {
+                    self.ghiChuNhanh = self.sapXepGhiChuNhanh(ghiChu)
+                }
+                if let nhac, self.nhacNho.isEmpty {
+                    self.nhacNho = nhac
+                }
+                if self.danhSachBangXuongCan.isEmpty {
+                    self.danhSachBangXuongCan = xuongCan
+                }
+                self.duLieuThucDon = thucDon
+                self.duLieuLenhSX = lenhSX
+                if let suKien, self.danhSachSuKienNam.isEmpty {
+                    self.danhSachSuKienNam = suKien
+                }
+                self.duLieuBaoCao = baoCao
+
+                if self.ghiChuNhanh.isEmpty && self.ghiChuLich.isEmpty && self.nhacNho.isEmpty {
+                    self.khoiPhucTuAsyncStorageNeuCan()
+                }
+
+                self.daNapXongLanDau = true
+                let callbacks = self.danhSachChoNapXong
+                self.danhSachChoNapXong.removeAll()
+                NotificationCenter.default.post(name: .xuongCanCapNhat, object: nil)
+                NotificationCenter.default.post(name: .duLieuDongBoXong, object: nil)
+                for cb in callbacks {
+                    cb()
+                }
+            }
+        }
     }
 
     func napTatCa() {

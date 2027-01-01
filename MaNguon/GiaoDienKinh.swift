@@ -1,4 +1,5 @@
 import UIKit
+import ImageIO
 
 // MARK: - Màu biểu tượng riêng cho từng Tab trên Giao diện Kính (Liquid Glass)
 
@@ -151,24 +152,47 @@ private final class LopNenKinhMo: UIView {
             return
         }
 
-        if let data = try? Data(contentsOf: url), let img = UIImage(data: data) {
-            ngaySuaTepDaCache = ngaySua
-            kichThuocTepDaCache = kichThuoc
-            anhGocDaCache = img
+        // Giải mã & thu gọn hình nền về đúng độ phân giải màn hình ở luồng nền để không gây khựng lúc mở app
+        let maxPixel = max(UIScreen.main.bounds.width, UIScreen.main.bounds.height) * UIScreen.main.scale
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var anhMoi: UIImage?
+            if let source = CGImageSourceCreateWithURL(url as CFURL, nil) {
+                let options: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceShouldCacheImmediately: true,
+                    kCGImageSourceThumbnailMaxPixelSize: maxPixel
+                ]
+                if let cgImg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {
+                    anhMoi = UIImage(cgImage: cgImg)
+                }
+            }
+            if anhMoi == nil, let data = try? Data(contentsOf: url) {
+                anhMoi = UIImage(data: data)
+            }
 
-            anhNen.image = img
-            anhNen.isHidden = false
-            lopNenMacDinh.isHidden = true
-            lopPhuToi.backgroundColor = UIColor.black.withAlphaComponent(0.10)
-        } else {
-            ngaySuaTepDaCache = nil
-            kichThuocTepDaCache = nil
-            anhGocDaCache = nil
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if let img = anhMoi {
+                    self.ngaySuaTepDaCache = ngaySua
+                    self.kichThuocTepDaCache = kichThuoc
+                    self.anhGocDaCache = img
 
-            anhNen.image = nil
-            anhNen.isHidden = true
-            lopNenMacDinh.isHidden = false
-            lopPhuToi.backgroundColor = UIColor.black.withAlphaComponent(0.16)
+                    self.anhNen.image = img
+                    self.anhNen.isHidden = false
+                    self.lopNenMacDinh.isHidden = true
+                    self.lopPhuToi.backgroundColor = UIColor.black.withAlphaComponent(0.10)
+                } else {
+                    self.ngaySuaTepDaCache = nil
+                    self.kichThuocTepDaCache = nil
+                    self.anhGocDaCache = nil
+
+                    self.anhNen.image = nil
+                    self.anhNen.isHidden = true
+                    self.lopNenMacDinh.isHidden = false
+                    self.lopPhuToi.backgroundColor = UIColor.black.withAlphaComponent(0.16)
+                }
+            }
         }
     }
 
