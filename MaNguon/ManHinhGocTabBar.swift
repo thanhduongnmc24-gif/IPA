@@ -608,6 +608,8 @@ final class ManHinhGocTabBar: UITabBarController,
             rootVC = ManHinhMedia()
         case .reminders:
             rootVC = ManHinhNhacNho()
+        case .timeMark:
+            rootVC = ManHinhTimeMark()
         case .caiDat:
             rootVC = ManHinhCaiDat()
         }
@@ -650,6 +652,7 @@ final class ManHinhGocTabBar: UITabBarController,
         case is ManHinhSheets: return .sheets
         case is ManHinhMedia: return .media
         case is ManHinhNhacNho: return .reminders
+        case is ManHinhTimeMark: return .timeMark
         case is ManHinhCaiDat: return .caiDat
         default: return nil
         }

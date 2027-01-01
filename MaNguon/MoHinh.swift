@@ -1216,6 +1216,7 @@ enum LoaiTabUngDung: String, Codable, CaseIterable {
     case sheets = "sheets"
     case media = "media"
     case reminders = "reminders"
+    case timeMark = "timeMark"
     case caiDat = "caiDat"
 
     static var thuTuMacDinhChuoi: [String] {
@@ -1235,6 +1236,7 @@ enum LoaiTabUngDung: String, Codable, CaseIterable {
         case .sheets: return "Sheets"
         case .media: return "Media"
         case .reminders: return "Nhắc nhở"
+        case .timeMark: return "TimeMark"
         case .caiDat: return "Cài đặt"
         }
     }
@@ -1252,6 +1254,7 @@ enum LoaiTabUngDung: String, Codable, CaseIterable {
         case .sheets: return "Tab Trang tính (Sheets)"
         case .media: return "Tab Media AI"
         case .reminders: return "Tab Nhắc nhở"
+        case .timeMark: return "Tab TimeMark (Camera) 📷"
         case .caiDat: return "Tab Cài đặt (Luôn bật)"
         }
     }
@@ -1269,6 +1272,7 @@ enum LoaiTabUngDung: String, Codable, CaseIterable {
         case .sheets: return "square.grid.2x2"
         case .media: return "sparkles.tv"
         case .reminders: return "alarm"
+        case .timeMark: return "camera.viewfinder"
         case .caiDat: return "gearshape"
         }
     }
@@ -1286,6 +1290,7 @@ enum LoaiTabUngDung: String, Codable, CaseIterable {
         case .reminders: return 8
         case .troLyCan: return 10
         case .ngayGioSuKien: return 11
+        case .timeMark: return 12
         case .caiDat: return 9
         }
     }
@@ -1303,6 +1308,7 @@ struct TrangThaiTab: Codable, Hashable {
     var sheets: Bool = true
     var media: Bool = true
     var reminders: Bool = true
+    var timeMark: Bool = true
 
     init(
         xuongCan: Bool = true,
@@ -1315,7 +1321,8 @@ struct TrangThaiTab: Codable, Hashable {
         notes: Bool = true,
         sheets: Bool = true,
         media: Bool = true,
-        reminders: Bool = true
+        reminders: Bool = true,
+        timeMark: Bool = true
     ) {
         self.xuongCan = xuongCan
         self.troLyCan = troLyCan
@@ -1328,10 +1335,11 @@ struct TrangThaiTab: Codable, Hashable {
         self.sheets = sheets
         self.media = media
         self.reminders = reminders
+        self.timeMark = timeMark
     }
 
     enum CodingKeys: String, CodingKey {
-        case xuongCan, troLyCan, lenhSanXuat, baoCao, calendar, ngayGioSuKien, thucDon, notes, sheets, media, reminders
+        case xuongCan, troLyCan, lenhSanXuat, baoCao, calendar, ngayGioSuKien, thucDon, notes, sheets, media, reminders, timeMark
     }
 
     init(from decoder: Decoder) throws {
@@ -1347,6 +1355,7 @@ struct TrangThaiTab: Codable, Hashable {
         self.sheets = (try? c.decodeIfPresent(Bool.self, forKey: .sheets)) ?? true
         self.media = (try? c.decodeIfPresent(Bool.self, forKey: .media)) ?? true
         self.reminders = (try? c.decodeIfPresent(Bool.self, forKey: .reminders)) ?? true
+        self.timeMark = (try? c.decodeIfPresent(Bool.self, forKey: .timeMark)) ?? true
     }
 
     func dangBat(_ loai: LoaiTabUngDung) -> Bool {
@@ -1362,6 +1371,7 @@ struct TrangThaiTab: Codable, Hashable {
         case .sheets: return sheets
         case .media: return media
         case .reminders: return reminders
+        case .timeMark: return timeMark
         case .caiDat: return true
         }
     }
@@ -1379,6 +1389,7 @@ struct TrangThaiTab: Codable, Hashable {
         case .sheets: sheets = bat
         case .media: media = bat
         case .reminders: reminders = bat
+        case .timeMark: timeMark = bat
         case .caiDat: break
         }
     }

@@ -27,6 +27,8 @@ extension LoaiTabUngDung {
             return (UIColor(red: 0.64, green: 0.32, blue: 0.96, alpha: 1), UIColor(red: 0.42, green: 0.16, blue: 0.80, alpha: 1))
         case .reminders:
             return (UIColor(red: 0.16, green: 0.56, blue: 0.98, alpha: 1), UIColor(red: 0.08, green: 0.32, blue: 0.82, alpha: 1))
+        case .timeMark:
+            return (UIColor(red: 0.06, green: 0.72, blue: 0.76, alpha: 1), UIColor(red: 0.04, green: 0.42, blue: 0.68, alpha: 1))
         case .caiDat:
             return (UIColor(red: 0.48, green: 0.54, blue: 0.62, alpha: 1), UIColor(red: 0.24, green: 0.28, blue: 0.36, alpha: 1))
         }

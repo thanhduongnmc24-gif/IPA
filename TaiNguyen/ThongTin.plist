@@ -14,6 +14,8 @@
 <key>LSRequiresIPhoneOS</key><true/>
 <key>UIFileSharingEnabled</key><true/>
 <key>LSSupportsOpeningDocumentsInPlace</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Ứng dụng cần quyền truy cập Micro để thu âm thanh khi quay video đóng dấu thời gian trong TimeMark.</string>
+<key>NSLocationWhenInUseUsageDescription</key><string>Ứng dụng cần quyền truy cập Vị trí để tự động lấy địa chỉ, tọa độ GPS và độ cao chèn vào bản mẫu TimeMark.</string>
 <key>NSCameraUsageDescription</key><string>Ứng dụng cần quyền truy cập Camera để chụp ảnh dữ liệu Xưởng Cán và trang tính.</string>
 <key>NSPhotoLibraryUsageDescription</key><string>Ứng dụng cần quyền truy cập Thư viện ảnh để chọn và lưu ảnh cho Xưởng Cán và trang tính.</string>
 <key>NSPhotoLibraryAddUsageDescription</key><string>Ứng dụng cần quyền lưu ảnh vào Thư viện ảnh khi bạn tải ảnh từ Xưởng Cán.</string>
