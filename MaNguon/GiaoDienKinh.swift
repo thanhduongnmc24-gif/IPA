@@ -1,5 +1,4 @@
 import UIKit
-import CoreImage
 
 // MARK: - Màu biểu tượng riêng cho từng Tab trên Giao diện Kính (Liquid Glass)
 
@@ -34,11 +33,9 @@ extension LoaiTabUngDung {
     }
 }
 
-// MARK: - Nền mờ phong cách iOS Liquid Glass (ảnh nền tự chọn làm mờ Gaussian rực màu hoặc bokeh mặc định)
+// MARK: - Nền Giao diện Kính (hiển thị rõ ảnh nền gốc tự chọn hoặc nền bokeh mặc định)
 
 private final class LopNenKinhMo: UIView {
-    private static let ciContext = CIContext(options: [.useSoftwareRenderer: false])
-
     private let lopNenMacDinh = UIView()
     private let lopGradientNen = CAGradientLayer()
     private let cacDomSang: [CAGradientLayer] = (0..<6).map { _ in CAGradientLayer() }
@@ -48,7 +45,7 @@ private final class LopNenKinhMo: UIView {
 
     private var ngaySuaTepDaCache: Date?
     private var kichThuocTepDaCache: NSNumber?
-    private var anhMoDaCache: UIImage?
+    private var anhGocDaCache: UIImage?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -90,7 +87,8 @@ private final class LopNenKinhMo: UIView {
         anhNen.translatesAutoresizingMaskIntoConstraints = false
         addSubview(anhNen)
 
-        lopPhuToi.backgroundColor = UIColor.black.withAlphaComponent(0.14)
+        // Lớp phủ rất nhẹ để chữ trắng nổi bật nhưng vẫn giữ rõ ảnh nền gốc
+        lopPhuToi.backgroundColor = UIColor.black.withAlphaComponent(0.10)
         lopPhuToi.isUserInteractionEnabled = false
         lopPhuToi.translatesAutoresizingMaskIntoConstraints = false
         addSubview(lopPhuToi)
@@ -145,68 +143,33 @@ private final class LopNenKinhMo: UIView {
         if let ngaySua, let kichThuoc,
            ngaySua == ngaySuaTepDaCache,
            kichThuoc == kichThuocTepDaCache,
-           let cached = anhMoDaCache {
+           let cached = anhGocDaCache {
             anhNen.image = cached
             anhNen.isHidden = false
             lopNenMacDinh.isHidden = true
-            lopPhuToi.backgroundColor = UIColor.black.withAlphaComponent(0.12)
+            lopPhuToi.backgroundColor = UIColor.black.withAlphaComponent(0.10)
             return
         }
 
         if let data = try? Data(contentsOf: url), let img = UIImage(data: data) {
-            let anhDaLamMo = Self.lamMoAnhNenIOS(img) ?? img
             ngaySuaTepDaCache = ngaySua
             kichThuocTepDaCache = kichThuoc
-            anhMoDaCache = anhDaLamMo
+            anhGocDaCache = img
 
-            anhNen.image = anhDaLamMo
+            anhNen.image = img
             anhNen.isHidden = false
             lopNenMacDinh.isHidden = true
-            lopPhuToi.backgroundColor = UIColor.black.withAlphaComponent(0.12)
+            lopPhuToi.backgroundColor = UIColor.black.withAlphaComponent(0.10)
         } else {
             ngaySuaTepDaCache = nil
             kichThuocTepDaCache = nil
-            anhMoDaCache = nil
+            anhGocDaCache = nil
 
             anhNen.image = nil
             anhNen.isHidden = true
             lopNenMacDinh.isHidden = false
             lopPhuToi.backgroundColor = UIColor.black.withAlphaComponent(0.16)
         }
-    }
-
-    /// Tạo hiệu ứng nền mờ rực màu chuẩn thư mục iOS (Gaussian Blur + tăng độ bão hòa, không tối viền)
-    private static func lamMoAnhNenIOS(_ goc: UIImage) -> UIImage? {
-        let maxCanh: CGFloat = 720
-        let tiLe = min(1.0, maxCanh / max(goc.size.width, goc.size.height))
-        let kichThuoc = CGSize(width: max(1, goc.size.width * tiLe), height: max(1, goc.size.height * tiLe))
-
-        let renderer = UIGraphicsImageRenderer(size: kichThuoc)
-        let anhThuNho = renderer.image { _ in
-            goc.draw(in: CGRect(origin: .zero, size: kichThuoc))
-        }
-
-        guard let ciInput = CIImage(image: anhThuNho) else { return anhThuNho }
-        let clamped = ciInput.clampedToExtent()
-
-        guard let blurFilter = CIFilter(name: "CIGaussianBlur") else { return anhThuNho }
-        blurFilter.setValue(clamped, forKey: kCIInputImageKey)
-        blurFilter.setValue(14.0, forKey: kCIInputRadiusKey)
-        guard var output = blurFilter.outputImage else { return anhThuNho }
-
-        if let colorFilter = CIFilter(name: "CIColorControls") {
-            colorFilter.setValue(output, forKey: kCIInputImageKey)
-            colorFilter.setValue(1.22, forKey: kCIInputSaturationKey)
-            colorFilter.setValue(0.02, forKey: kCIInputBrightnessKey)
-            if let enhanced = colorFilter.outputImage {
-                output = enhanced
-            }
-        }
-
-        guard let cgImg = ciContext.createCGImage(output, from: ciInput.extent) else {
-            return anhThuNho
-        }
-        return UIImage(cgImage: cgImg)
     }
 
     override func layoutSubviews() {
@@ -232,17 +195,17 @@ private final class LopNenKinhMo: UIView {
     }
 }
 
-// MARK: - Khung Kính Lỏng (iOS 26 Liquid Glass Folder Panel) — luôn tái tạo blur sống động
+// MARK: - Khung Kính Lỏng Trong Suốt (iOS 26 Liquid Glass Clear Panel)
 
 private final class KhungKinhLong: UIView {
     private let khungCatGoc = UIView()
-    private var lopKinh: UIVisualEffectView?
-    private let lopAnhSang = CAGradientLayer()
+    private let lopKinhTrong = CAGradientLayer()
+    private let lopBongTren = CAGradientLayer()
     private let vienGradient = CAGradientLayer()
     private let matNaVien = CAShapeLayer()
     private let banKinhGoc: CGFloat = 36
 
-    /// Vùng chứa nội dung (lưới icon) nằm bên trên lớp kính mờ
+    /// Vùng chứa nội dung (lưới icon) nằm bên trên lớp kính trong suốt
     let vungNoiDung = UIView()
 
     override init(frame: CGRect) {
@@ -250,9 +213,9 @@ private final class KhungKinhLong: UIView {
         backgroundColor = .clear
 
         layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.24
-        layer.shadowRadius = 28
-        layer.shadowOffset = CGSize(width: 0, height: 14)
+        layer.shadowOpacity = 0.22
+        layer.shadowRadius = 24
+        layer.shadowOffset = CGSize(width: 0, height: 12)
 
         khungCatGoc.backgroundColor = .clear
         khungCatGoc.clipsToBounds = true
@@ -261,28 +224,37 @@ private final class KhungKinhLong: UIView {
         khungCatGoc.translatesAutoresizingMaskIntoConstraints = false
         addSubview(khungCatGoc)
 
-        // Lớp ánh sáng phản chiếu nhẹ trên bề mặt kính (trong suốt sáng giống kính iOS 26, không đục xám)
-        lopAnhSang.colors = [
-            UIColor.white.withAlphaComponent(0.22).cgColor,
-            UIColor.white.withAlphaComponent(0.06).cgColor,
-            UIColor.white.withAlphaComponent(0.02).cgColor,
-            UIColor.white.withAlphaComponent(0.12).cgColor
+        // Kính trong suốt hoàn toàn như iOS 26 Liquid Glass: chỉ có ánh phản chiếu siêu mỏng, không đục mờ
+        lopKinhTrong.colors = [
+            UIColor.white.withAlphaComponent(0.14).cgColor,
+            UIColor.white.withAlphaComponent(0.03).cgColor,
+            UIColor.white.withAlphaComponent(0.01).cgColor,
+            UIColor.white.withAlphaComponent(0.09).cgColor
         ]
-        lopAnhSang.locations = [0.0, 0.28, 0.72, 1.0]
-        lopAnhSang.startPoint = CGPoint(x: 0.0, y: 0.0)
-        lopAnhSang.endPoint = CGPoint(x: 1.0, y: 1.0)
-        khungCatGoc.layer.addSublayer(lopAnhSang)
+        lopKinhTrong.locations = [0.0, 0.25, 0.75, 1.0]
+        lopKinhTrong.startPoint = CGPoint(x: 0.0, y: 0.0)
+        lopKinhTrong.endPoint = CGPoint(x: 1.0, y: 1.0)
+        khungCatGoc.layer.addSublayer(lopKinhTrong)
+
+        // Ánh khúc xạ nhẹ sát mép trên giống bề mặt kính cong
+        lopBongTren.colors = [
+            UIColor.white.withAlphaComponent(0.18).cgColor,
+            UIColor.white.withAlphaComponent(0.0).cgColor
+        ]
+        lopBongTren.startPoint = CGPoint(x: 0.5, y: 0.0)
+        lopBongTren.endPoint = CGPoint(x: 0.5, y: 0.16)
+        khungCatGoc.layer.addSublayer(lopBongTren)
 
         vungNoiDung.backgroundColor = .clear
         vungNoiDung.translatesAutoresizingMaskIntoConstraints = false
         khungCatGoc.addSubview(vungNoiDung)
 
-        // Viền kính lỏng phản sáng rực ở góc trên-trái và ánh ấm góc dưới-phải giống hệt iOS 26
+        // Viền kính lỏng phản sáng rực góc trên-trái và ánh ấm góc dưới-phải giống hệt mẫu ĐMX iOS 26
         vienGradient.colors = [
-            UIColor.white.withAlphaComponent(0.92).cgColor,
+            UIColor.white.withAlphaComponent(0.95).cgColor,
             UIColor.white.withAlphaComponent(0.32).cgColor,
-            UIColor.white.withAlphaComponent(0.16).cgColor,
-            UIColor(red: 1.0, green: 0.90, blue: 0.78, alpha: 0.85).cgColor
+            UIColor.white.withAlphaComponent(0.14).cgColor,
+            UIColor(red: 1.0, green: 0.88, blue: 0.74, alpha: 0.88).cgColor
         ]
         vienGradient.locations = [0.0, 0.28, 0.72, 1.0]
         vienGradient.startPoint = CGPoint(x: 0.0, y: 0.0)
@@ -305,47 +277,18 @@ private final class KhungKinhLong: UIView {
             vungNoiDung.leadingAnchor.constraint(equalTo: khungCatGoc.leadingAnchor),
             vungNoiDung.trailingAnchor.constraint(equalTo: khungCatGoc.trailingAnchor)
         ])
-
-        taiTaoLopKinh()
     }
 
     required init?(coder: NSCoder) {
         fatalError("Khong ho tro coder")
     }
 
-    /// Tái tạo UIVisualEffectView mới hoàn toàn mỗi khi mở menu để iOS không bao giờ làm mất hiệu ứng kính mờ
-    func taiTaoLopKinh() {
-        lopKinh?.removeFromSuperview()
-
-        let hieuUng = UIBlurEffect(style: .systemUltraThinMaterialLight)
-        let blur = UIVisualEffectView(effect: hieuUng)
-        blur.overrideUserInterfaceStyle = .light
-        blur.alpha = 1.0
-        blur.isUserInteractionEnabled = false
-        blur.translatesAutoresizingMaskIntoConstraints = false
-
-        khungCatGoc.insertSubview(blur, at: 0)
-        NSLayoutConstraint.activate([
-            blur.topAnchor.constraint(equalTo: khungCatGoc.topAnchor),
-            blur.bottomAnchor.constraint(equalTo: khungCatGoc.bottomAnchor),
-            blur.leadingAnchor.constraint(equalTo: khungCatGoc.leadingAnchor),
-            blur.trailingAnchor.constraint(equalTo: khungCatGoc.trailingAnchor)
-        ])
-
-        // Đảm bảo lớp ánh sáng và nội dung luôn nằm trên lớp kính mờ
-        lopAnhSang.removeFromSuperlayer()
-        khungCatGoc.layer.insertSublayer(lopAnhSang, above: blur.layer)
-        khungCatGoc.bringSubviewToFront(vungNoiDung)
-
-        lopKinh = blur
-        setNeedsLayout()
-    }
-
     override func layoutSubviews() {
         super.layoutSubviews()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        lopAnhSang.frame = khungCatGoc.bounds
+        lopKinhTrong.frame = khungCatGoc.bounds
+        lopBongTren.frame = khungCatGoc.bounds
         vienGradient.frame = bounds
         let path = UIBezierPath(roundedRect: bounds.insetBy(dx: 0.8, dy: 0.8), cornerRadius: banKinhGoc)
         matNaVien.path = path.cgPath
@@ -423,8 +366,8 @@ private final class OBieuTuongKinh: UICollectionViewCell {
         nhanTen.numberOfLines = 2
         nhanTen.lineBreakMode = .byTruncatingTail
         nhanTen.layer.shadowColor = UIColor.black.cgColor
-        nhanTen.layer.shadowOpacity = 0.72
-        nhanTen.layer.shadowRadius = 3.0
+        nhanTen.layer.shadowOpacity = 0.80
+        nhanTen.layer.shadowRadius = 3.5
         nhanTen.layer.shadowOffset = CGSize(width: 0, height: 1)
         nhanTen.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(nhanTen)
@@ -432,7 +375,7 @@ private final class OBieuTuongKinh: UICollectionViewCell {
         chamDangChon.backgroundColor = .white
         chamDangChon.layer.cornerRadius = 2.5
         chamDangChon.layer.shadowColor = UIColor.black.cgColor
-        chamDangChon.layer.shadowOpacity = 0.45
+        chamDangChon.layer.shadowOpacity = 0.55
         chamDangChon.layer.shadowRadius = 2
         chamDangChon.layer.shadowOffset = CGSize(width: 0, height: 1)
         chamDangChon.isHidden = true
@@ -559,7 +502,7 @@ final class ManHinhKinhMenu: UIView,
         nhanTieuDe.font = .systemFont(ofSize: 30, weight: .bold)
         nhanTieuDe.textColor = .white
         nhanTieuDe.layer.shadowColor = UIColor.black.cgColor
-        nhanTieuDe.layer.shadowOpacity = 0.45
+        nhanTieuDe.layer.shadowOpacity = 0.55
         nhanTieuDe.layer.shadowRadius = 6
         nhanTieuDe.layer.shadowOffset = CGSize(width: 0, height: 2)
         nhanTieuDe.translatesAutoresizingMaskIntoConstraints = false
@@ -571,7 +514,7 @@ final class ManHinhKinhMenu: UIView,
         nutDong.backgroundColor = UIColor.white.withAlphaComponent(0.20)
         nutDong.layer.cornerRadius = 17
         nutDong.layer.borderWidth = 0.9
-        nutDong.layer.borderColor = UIColor.white.withAlphaComponent(0.45).cgColor
+        nutDong.layer.borderColor = UIColor.white.withAlphaComponent(0.50).cgColor
         nutDong.translatesAutoresizingMaskIntoConstraints = false
         nutDong.addTarget(self, action: #selector(bamDong), for: .touchUpInside)
         addSubview(nutDong)
@@ -584,11 +527,11 @@ final class ManHinhKinhMenu: UIView,
 
         nhanHuongDan.text = "Chạm biểu tượng để mở • Nhấn giữ kéo để sắp xếp"
         nhanHuongDan.font = .systemFont(ofSize: 12, weight: .medium)
-        nhanHuongDan.textColor = UIColor.white.withAlphaComponent(0.82)
+        nhanHuongDan.textColor = UIColor.white.withAlphaComponent(0.88)
         nhanHuongDan.textAlignment = .center
         nhanHuongDan.layer.shadowColor = UIColor.black.cgColor
-        nhanHuongDan.layer.shadowOpacity = 0.55
-        nhanHuongDan.layer.shadowRadius = 3
+        nhanHuongDan.layer.shadowOpacity = 0.65
+        nhanHuongDan.layer.shadowRadius = 3.5
         nhanHuongDan.layer.shadowOffset = CGSize(width: 0, height: 1)
         nhanHuongDan.translatesAutoresizingMaskIntoConstraints = false
         addSubview(nhanHuongDan)
@@ -642,42 +585,36 @@ final class ManHinhKinhMenu: UIView,
     func hien(coHieuUng: Bool) {
         dangHien = true
         lopNen.napHinhNen()
+        lopNen.taiTaoLopMoMacDinh()
 
-        // Luôn giữ alpha = 1.0 và transform = .identity trên self và khungKinh
-        // đồng thời tái tạo UIVisualEffectView mới để blur kính mờ KHÔNG BAO GIỜ bị mất
         alpha = 1.0
-        khungKinh.alpha = 1.0
-        khungKinh.transform = .identity
         isHidden = false
         isUserInteractionEnabled = true
-
-        lopNen.taiTaoLopMoMacDinh()
-        khungKinh.taiTaoLopKinh()
         layoutIfNeeded()
 
         if coHieuUng {
-            luoiIcon.alpha = 0
-            luoiIcon.transform = CGAffineTransform(scaleX: 0.94, y: 0.94)
+            khungKinh.alpha = 0
+            khungKinh.transform = CGAffineTransform(scaleX: 0.92, y: 0.92)
             nhanTieuDe.alpha = 0
             nhanTieuDe.transform = CGAffineTransform(translationX: 0, y: 8)
             nutDong.alpha = 0
             nhanHuongDan.alpha = 0
 
             UIView.animate(
-                withDuration: 0.22,
+                withDuration: 0.24,
                 delay: 0,
                 options: [.curveEaseOut, .beginFromCurrentState]
             ) {
-                self.luoiIcon.alpha = 1
-                self.luoiIcon.transform = .identity
+                self.khungKinh.alpha = 1
+                self.khungKinh.transform = .identity
                 self.nhanTieuDe.alpha = 1
                 self.nhanTieuDe.transform = .identity
                 self.nutDong.alpha = 1
                 self.nhanHuongDan.alpha = 1
             }
         } else {
-            luoiIcon.alpha = 1
-            luoiIcon.transform = .identity
+            khungKinh.alpha = 1
+            khungKinh.transform = .identity
             nhanTieuDe.alpha = 1
             nhanTieuDe.transform = .identity
             nutDong.alpha = 1
@@ -691,23 +628,23 @@ final class ManHinhKinhMenu: UIView,
 
         if coHieuUng {
             UIView.animate(
-                withDuration: 0.16,
+                withDuration: 0.18,
                 delay: 0,
                 options: [.curveEaseIn, .beginFromCurrentState]
             ) {
-                self.luoiIcon.alpha = 0
-                self.luoiIcon.transform = CGAffineTransform(scaleX: 0.95, y: 0.95)
+                self.khungKinh.alpha = 0
+                self.khungKinh.transform = CGAffineTransform(scaleX: 0.94, y: 0.94)
                 self.nhanTieuDe.alpha = 0
                 self.nutDong.alpha = 0
                 self.nhanHuongDan.alpha = 0
             } completion: { _ in
                 guard !self.dangHien else { return }
                 self.isHidden = true
-                self.luoiIcon.transform = .identity
+                self.khungKinh.transform = .identity
             }
         } else {
-            luoiIcon.alpha = 0
-            luoiIcon.transform = .identity
+            khungKinh.alpha = 0
+            khungKinh.transform = .identity
             nhanTieuDe.alpha = 0
             nutDong.alpha = 0
             nhanHuongDan.alpha = 0
