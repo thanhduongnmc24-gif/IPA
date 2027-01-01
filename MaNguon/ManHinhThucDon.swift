@@ -47,6 +47,13 @@ final class BoDocTapTinThucDon {
         if laZip || duoi == "xlsx" {
             return try docTuDataXLSX(data, tenTep: tenTep, locTheoChuKyCaiDat: locTheoChuKyCaiDat)
         } else if duoi == "pdf", let pdf = PDFDocument(data: data) {
+            if let duLieuBangPDF = BoDocPDFThucDonHoaPhat.doc(
+                tu: pdf,
+                tenTep: tenTep,
+                locTheoChuKyCaiDat: locTheoChuKyCaiDat
+            ) {
+                return duLieuBangPDF
+            }
             var vanBan = ""
             for i in 0..<pdf.pageCount {
                 if let trang = pdf.page(at: i)?.string {
@@ -64,6 +71,522 @@ final class BoDocTapTinThucDon {
                 ?? String(data: data, encoding: .windowsCP1252)
                 ?? String(decoding: data, as: UTF8.self)
             return try docTuChuoiCSV(chuoi, tenTep: tenTep, locTheoChuKyCaiDat: locTheoChuKyCaiDat)
+        }
+    }
+
+    // MARK: - Đọc Bảng Thực Đơn PDF Hòa Phát Dung Quất (PDFKit + CGPDFScanner)
+
+    private enum BoDocPDFThucDonHoaPhat {
+
+        private struct KyTuPDF {
+            let index: Int
+            let codeUnit: unichar
+            let rect: CGRect
+        }
+
+        private struct ThucDonNgayTho {
+            let ngay: Int
+            let thang: Int
+            let nam: Int
+            let ngayThang: String     // dd/MM
+            let ngayVaoCa: String     // dd/MM/yyyy
+            let khoaNgay: String      // yyyy-MM-dd
+            let buaSang: String
+            let truaCaiThien: String
+            let td1MonChinh: String
+            let td1MonPhu: String
+            let td2MonChinh: String
+            let td2MonPhu: String
+            let chieuToi: String
+            let anDem: String
+        }
+
+        private final class TrangThaiQuetKhungPDF {
+            let pageWidth: CGFloat
+            let pageHeight: CGFloat
+            var ctm: CGAffineTransform = .identity
+            var stack: [CGAffineTransform] = []
+            var curPt: CGPoint = .zero
+            var startPt: CGPoint = .zero
+            var pendingSegments: [(CGPoint, CGPoint)] = []
+            var vLines: [CGFloat] = []
+            var hLines: [CGFloat] = []
+
+            init(pageWidth: CGFloat, pageHeight: CGFloat) {
+                self.pageWidth = pageWidth
+                self.pageHeight = pageHeight
+            }
+
+            func themDoanCho(tu p1: CGPoint, den p2: CGPoint) {
+                pendingSegments.append((p1, p2))
+            }
+
+            func xacNhanVe(dongKhep: Bool = false) {
+                if dongKhep {
+                    pendingSegments.append((curPt, startPt))
+                    curPt = startPt
+                }
+                for (p1, p2) in pendingSegments {
+                    let dx = abs(p1.x - p2.x)
+                    let dy = abs(p1.y - p2.y)
+                    let mx = (p1.x + p2.x) * 0.5
+                    let my = (p1.y + p2.y) * 0.5
+                    if dx < 1.0 && dy > 100.0 && mx > 10.0 && mx < pageWidth - 10.0 {
+                        vLines.append(mx)
+                    } else if dy < 1.0 && dx > 200.0 && my > 40.0 && my < pageHeight - 40.0 {
+                        hLines.append(my)
+                    }
+                }
+                pendingSegments.removeAll(keepingCapacity: true)
+            }
+
+            func huyDuongDanCho() {
+                pendingSegments.removeAll(keepingCapacity: true)
+            }
+        }
+
+        static func doc(
+            tu pdf: PDFDocument,
+            tenTep: String,
+            locTheoChuKyCaiDat: Bool
+        ) -> DuLieuThucDon? {
+            guard pdf.pageCount > 0 else { return nil }
+
+            let namMacDinh = Calendar.current.component(.year, from: Date())
+            var namPhatHien = namMacDinh
+            var thangPhatHien: Int?
+
+            for i in 0..<pdf.pageCount {
+                if let vanBan = pdf.page(at: i)?.string,
+                   let ketQua = timThangNamTieuDe(trong: vanBan) {
+                    thangPhatHien = ketQua.thang
+                    namPhatHien = ketQua.nam
+                    break
+                }
+            }
+
+            var cacNgayTho: [ThucDonNgayTho] = []
+
+            for pageIdx in 0..<pdf.pageCount {
+                guard let page = pdf.page(at: pageIdx) else { continue }
+                let cacNgayTrang = docMotTrang(page: page, namMacDinh: namPhatHien)
+                cacNgayTho.append(contentsOf: cacNgayTrang)
+            }
+
+            guard !cacNgayTho.isEmpty else { return nil }
+
+            // Khử trùng và sắp xếp tăng dần theo ngày
+            var theoKhoa: [String: ThucDonNgayTho] = [:]
+            for item in cacNgayTho {
+                theoKhoa[item.khoaNgay] = item
+            }
+            let danhSachSapXep = theoKhoa.values.sorted { $0.khoaNgay < $1.khoaNgay }
+
+            var danhSachNgay: [MucThucDonNgay] = []
+            for (idx, item) in danhSachSapXep.enumerated() {
+                // Sáng hôm sau = Bữa sáng của ngày kế tiếp trong thực đơn
+                var sangHomSau = ""
+                if idx + 1 < danhSachSapXep.count {
+                    let ngayKe = danhSachSapXep[idx + 1]
+                    if !ngayKe.buaSang.isEmpty {
+                        sangHomSau = "\(ngayKe.ngayThang): \(ngayKe.buaSang)"
+                    }
+                }
+
+                var caMacDinh = "Ngày"
+                if let d = TienIchLich.docNgayThucDon(item.ngayVaoCa),
+                   let caTuDong = TienIchLich.tinhCaTuDong(cho: d) {
+                    if caTuDong == "dem" {
+                        caMacDinh = "Đêm"
+                    } else if caTuDong == "nghi" {
+                        caMacDinh = "Nghỉ"
+                    } else {
+                        caMacDinh = "Ngày"
+                    }
+                }
+
+                let muc = MucThucDonNgay(
+                    ngayVaoCa: item.ngayVaoCa,
+                    khoaNgay: item.khoaNgay,
+                    ca: caMacDinh,
+                    truaCaiThien: item.truaCaiThien,
+                    td1MonChinh: item.td1MonChinh,
+                    td1MonPhu: item.td1MonPhu,
+                    td2MonChinh: item.td2MonChinh,
+                    td2MonPhu: item.td2MonPhu,
+                    chieuToi: item.chieuToi,
+                    anDem: item.anDem,
+                    sangHomSau: sangHomSau,
+                    ghiChu: ""
+                )
+                danhSachNgay.append(muc)
+            }
+
+            if locTheoChuKyCaiDat {
+                danhSachNgay = BoDocTapTinThucDon.apDungLocTheoChuKyCa(danhSachNgay)
+            }
+
+            let tenThang = thangPhatHien.map { String(format: "Tháng %02d/%04d", $0, namPhatHien) } ?? "Thực đơn PDF"
+            let quyTac: [QuyTacThucDon] = [
+                QuyTacThucDon(
+                    noiDung: "Nguồn dữ liệu",
+                    quyTac: "Quét tự động bảng Thực đơn PDF Hòa Phát (\(tenThang), \(pdf.pageCount) trang, \(danhSachSapXep.count) ngày)."
+                ),
+                QuyTacThucDon(
+                    noiDung: "Ca ngày",
+                    quyTac: "Lấy Bữa trưa (Món cải thiện/chay, Thực đơn 1, Thực đơn 2) và Bữa chiều (gộp món chính, món phụ, cơm, rau, canh)."
+                ),
+                QuyTacThucDon(
+                    noiDung: "Ca đêm",
+                    quyTac: "Lấy Bữa đêm của ngày vào ca và Bữa sáng của ngày kế tiếp."
+                )
+            ]
+
+            return DuLieuThucDon(
+                tenTepNguon: tenTep,
+                tenSheetChinh: tenThang,
+                capNhatLuc: Date(),
+                danhSachNgay: danhSachNgay,
+                quyTacLoc: quyTac
+            )
+        }
+
+        private static func timThangNamTieuDe(trong vanBan: String) -> (thang: Int, nam: Int)? {
+            let khongDau = BoDocTapTinThucDon.boDau(vanBan).uppercased()
+            guard let regex = try? NSRegularExpression(pattern: #"THANG\s+(\d{1,2})\s*/\s*(\d{4})"#) else {
+                return nil
+            }
+            let ns = khongDau as NSString
+            guard let match = regex.firstMatch(in: khongDau, range: NSRange(location: 0, length: ns.length)),
+                  match.numberOfRanges >= 3,
+                  let thang = Int(ns.substring(with: match.range(at: 1))),
+                  let nam = Int(ns.substring(with: match.range(at: 2))),
+                  (1...12).contains(thang), (2000...2100).contains(nam) else {
+                return nil
+            }
+            return (thang, nam)
+        }
+
+        private static func docMotTrang(page: PDFPage, namMacDinh: Int) -> [ThucDonNgayTho] {
+            guard let cgPage = page.pageRef else { return [] }
+            let (vLines, hLinesDesc) = trichXuatLuoiBang(tu: cgPage)
+
+            // Bảng chuẩn Hòa Phát có 21 đường ngang (20 hàng: 2 hàng tiêu đề + 18 hàng món)
+            // và 4 + 4*N đường dọc (3 cột nhãn trái + N ngày * 4 cột con)
+            guard hLinesDesc.count >= 21, vLines.count >= 8 else { return [] }
+
+            // Lấy đúng 21 đường ngang tạo thành 20 hàng bảng chính (từ trên xuống dưới theo tọa độ PDF y giảm dần)
+            let hRows: [CGFloat]
+            if hLinesDesc.count == 21 {
+                hRows = hLinesDesc
+            } else {
+                hRows = Array(hLinesDesc.prefix(21))
+            }
+
+            // Số cột ngày N = (vLines.count - 4) / 4
+            let soNgay = (vLines.count - 4) / 4
+            guard soNgay >= 1 else { return [] }
+
+            guard let rawText = page.string, !rawText.isEmpty else { return [] }
+            let nsText = rawText as NSString
+            var tatCaKyTu: [KyTuPDF] = []
+            tatCaKyTu.reserveCapacity(nsText.length)
+
+            for i in 0..<nsText.length {
+                let cu = nsText.character(at: i)
+                if cu == 0x20 || cu == 0x0A || cu == 0x0D || cu == 0x09 { continue }
+                let rect = page.characterBounds(at: i)
+                if rect.isNull || rect.isEmpty || (rect.width <= 0 && rect.height <= 0) { continue }
+                tatCaKyTu.append(KyTuPDF(index: i, codeUnit: cu, rect: rect))
+            }
+
+            guard !tatCaKyTu.isEmpty else { return [] }
+
+            func docO(x0: CGFloat, x1: CGFloat, yTop: CGFloat, yBottom: CGFloat) -> String {
+                let loY = min(yTop, yBottom)
+                let hiY = max(yTop, yBottom)
+                let loX = min(x0, x1)
+                let hiX = max(x0, x1)
+
+                let kyTuTrongO = tatCaKyTu.filter { kt in
+                    let cx = kt.rect.midX
+                    let cy = kt.rect.midY
+                    return cx >= loX && cx <= hiX && cy >= loY && cy <= hiY
+                }
+                guard !kyTuTrongO.isEmpty else { return "" }
+
+                // Nhóm theo dòng (PDF y giảm dần từ trên xuống dưới)
+                let daSap = kyTuTrongO.sorted { a, b in
+                    if abs(a.rect.midY - b.rect.midY) > 2.8 {
+                        return a.rect.midY > b.rect.midY
+                    }
+                    return a.rect.minX < b.rect.minX
+                }
+
+                var cacDong: [[KyTuPDF]] = []
+                for kt in daSap {
+                    if let dongCuoi = cacDong.last,
+                       let dau = dongCuoi.first,
+                       abs(kt.rect.midY - dau.rect.midY) <= 2.8 {
+                        cacDong[cacDong.count - 1].append(kt)
+                    } else {
+                        cacDong.append([kt])
+                    }
+                }
+
+                var ketQuaDong: [String] = []
+                for dong in cacDong {
+                    let sapX = dong.sorted { $0.rect.minX < $1.rect.minX }
+                    var units: [unichar] = []
+                    units.reserveCapacity(sapX.count + 8)
+                    for (k, kt) in sapX.enumerated() {
+                        if k > 0 {
+                            let prev = sapX[k - 1]
+                            let gap = kt.rect.minX - prev.rect.maxX
+                            var coKhoangTrangGoc = false
+                            if kt.index > prev.index + 1 && prev.index + 1 < nsText.length {
+                                let midChar = nsText.character(at: prev.index + 1)
+                                coKhoangTrangGoc = (midChar == 0x20 || midChar == 0x09)
+                            }
+                            if gap > 0.75 || (coKhoangTrangGoc && gap > 0.2) {
+                                units.append(0x20)
+                            }
+                        }
+                        units.append(kt.codeUnit)
+                    }
+                    let chuoi = String(utf16CodeUnits: units, count: units.count)
+                        .precomposedStringWithCanonicalMapping
+                        .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !chuoi.isEmpty {
+                        ketQuaDong.append(chuoi)
+                    }
+                }
+
+                return ketQuaDong
+                    .joined(separator: " ")
+                    .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+
+            var ketQua: [ThucDonNgayTho] = []
+
+            for d in 0..<soNgay {
+                let colStart = 3 + d * 4
+                guard colStart + 4 < vLines.count else { break }
+
+                let tmX0 = vLines[colStart]
+                let tmX1 = vLines[colStart + 1]
+                let wideX1 = vLines[colStart + 3]
+                let dayX1 = vLines[colStart + 4]
+
+                let tieuDeNgay = docO(x0: tmX0, x1: dayX1, yTop: hRows[0], yBottom: hRows[1])
+                guard let (ngay, thang) = tachNgayThang(tu: tieuDeNgay) else { continue }
+
+                var hangMon: [String] = []
+                hangMon.reserveCapacity(18)
+                for r in 2..<20 {
+                    var giaTri = docO(x0: tmX0, x1: tmX1, yTop: hRows[r], yBottom: hRows[r + 1])
+                    // Hàng r == 12 là Thực đơn cải thiện/chay (có thể gộp ô ghi "THỰC ĐƠN CHAY")
+                    if r == 12 && (giaTri.isEmpty || giaTri.count <= 3) {
+                        let giaTriRong = docO(x0: tmX0, x1: wideX1, yTop: hRows[r], yBottom: hRows[r + 1])
+                        if BoDocTapTinThucDon.boDau(giaTriRong).uppercased().contains("CHAY") {
+                            giaTri = "Thực đơn chay"
+                        }
+                    }
+                    hangMon.append(giaTri)
+                }
+
+                guard hangMon.count == 18 else { continue }
+
+                let sangMon = hangMon[0]
+                let sangSua = hangMon[1]
+                let buaSang = [sangMon, sangSua].filter { !$0.isEmpty }.joined(separator: " / ")
+
+                let td1Chinh = hangMon[2]
+                let td1Phu = hangMon[3]
+                let td2Chinh = hangMon[4]
+                let td2Phu = hangMon[5]
+                let truaCT = hangMon[10]
+
+                let chieuToi = hangMon[11...15]
+                    .filter { !$0.isEmpty }
+                    .joined(separator: "; ")
+
+                let demMon = hangMon[16]
+                let demSua = hangMon[17]
+                let anDem = [demMon, demSua].filter { !$0.isEmpty }.joined(separator: " / ")
+
+                let ngayThang = String(format: "%02d/%02d", ngay, thang)
+                let ngayVaoCa = String(format: "%02d/%02d/%04d", ngay, thang, namMacDinh)
+                let khoaNgay = String(format: "%04d-%02d-%02d", namMacDinh, thang, ngay)
+
+                ketQua.append(ThucDonNgayTho(
+                    ngay: ngay,
+                    thang: thang,
+                    nam: namMacDinh,
+                    ngayThang: ngayThang,
+                    ngayVaoCa: ngayVaoCa,
+                    khoaNgay: khoaNgay,
+                    buaSang: buaSang,
+                    truaCaiThien: truaCT,
+                    td1MonChinh: td1Chinh,
+                    td1MonPhu: td1Phu,
+                    td2MonChinh: td2Chinh,
+                    td2MonPhu: td2Phu,
+                    chieuToi: chieuToi,
+                    anDem: anDem
+                ))
+            }
+
+            return ketQua
+        }
+
+        private static func tachNgayThang(tu chuoi: String) -> (Int, Int)? {
+            guard let regex = try? NSRegularExpression(pattern: #"(\d{1,2})\s*/\s*(\d{1,2})"#) else {
+                return nil
+            }
+            let ns = chuoi as NSString
+            guard let match = regex.firstMatch(in: chuoi, range: NSRange(location: 0, length: ns.length)),
+                  match.numberOfRanges >= 3,
+                  let d = Int(ns.substring(with: match.range(at: 1))),
+                  let m = Int(ns.substring(with: match.range(at: 2))),
+                  (1...31).contains(d), (1...12).contains(m) else {
+                return nil
+            }
+            return (d, m)
+        }
+
+        private static func trichXuatLuoiBang(tu cgPage: CGPDFPage) -> (vLines: [CGFloat], hLinesDesc: [CGFloat]) {
+            let mediaBox = cgPage.getBoxRect(.mediaBox)
+            let state = TrangThaiQuetKhungPDF(pageWidth: mediaBox.width, pageHeight: mediaBox.height)
+            guard let table = CGPDFOperatorTableCreate() else { return ([], []) }
+
+            CGPDFOperatorTableSetCallback(table, "q") { _, info in
+                guard let info else { return }
+                let st = Unmanaged<TrangThaiQuetKhungPDF>.fromOpaque(info).takeUnretainedValue()
+                st.stack.append(st.ctm)
+            }
+
+            CGPDFOperatorTableSetCallback(table, "Q") { _, info in
+                guard let info else { return }
+                let st = Unmanaged<TrangThaiQuetKhungPDF>.fromOpaque(info).takeUnretainedValue()
+                if let last = st.stack.popLast() {
+                    st.ctm = last
+                }
+            }
+
+            CGPDFOperatorTableSetCallback(table, "cm") { scanner, info in
+                guard let info else { return }
+                var a: CGPDFReal = 0, b: CGPDFReal = 0, c: CGPDFReal = 0
+                var d: CGPDFReal = 0, tx: CGPDFReal = 0, ty: CGPDFReal = 0
+                guard CGPDFScannerPopNumber(scanner, &ty),
+                      CGPDFScannerPopNumber(scanner, &tx),
+                      CGPDFScannerPopNumber(scanner, &d),
+                      CGPDFScannerPopNumber(scanner, &c),
+                      CGPDFScannerPopNumber(scanner, &b),
+                      CGPDFScannerPopNumber(scanner, &a) else { return }
+                let st = Unmanaged<TrangThaiQuetKhungPDF>.fromOpaque(info).takeUnretainedValue()
+                let m = CGAffineTransform(a: a, b: b, c: c, d: d, tx: tx, ty: ty)
+                st.ctm = m.concatenating(st.ctm)
+            }
+
+            CGPDFOperatorTableSetCallback(table, "m") { scanner, info in
+                guard let info else { return }
+                var x: CGPDFReal = 0, y: CGPDFReal = 0
+                guard CGPDFScannerPopNumber(scanner, &y),
+                      CGPDFScannerPopNumber(scanner, &x) else { return }
+                let st = Unmanaged<TrangThaiQuetKhungPDF>.fromOpaque(info).takeUnretainedValue()
+                let pt = CGPoint(x: x, y: y).applying(st.ctm)
+                st.curPt = pt
+                st.startPt = pt
+            }
+
+            CGPDFOperatorTableSetCallback(table, "l") { scanner, info in
+                guard let info else { return }
+                var x: CGPDFReal = 0, y: CGPDFReal = 0
+                guard CGPDFScannerPopNumber(scanner, &y),
+                      CGPDFScannerPopNumber(scanner, &x) else { return }
+                let st = Unmanaged<TrangThaiQuetKhungPDF>.fromOpaque(info).takeUnretainedValue()
+                let nextPt = CGPoint(x: x, y: y).applying(st.ctm)
+                st.themDoanCho(tu: st.curPt, den: nextPt)
+                st.curPt = nextPt
+            }
+
+            CGPDFOperatorTableSetCallback(table, "h") { _, info in
+                guard let info else { return }
+                let st = Unmanaged<TrangThaiQuetKhungPDF>.fromOpaque(info).takeUnretainedValue()
+                st.themDoanCho(tu: st.curPt, den: st.startPt)
+                st.curPt = st.startPt
+            }
+
+            CGPDFOperatorTableSetCallback(table, "re") { scanner, info in
+                guard let info else { return }
+                var x: CGPDFReal = 0, y: CGPDFReal = 0, w: CGPDFReal = 0, h: CGPDFReal = 0
+                guard CGPDFScannerPopNumber(scanner, &h),
+                      CGPDFScannerPopNumber(scanner, &w),
+                      CGPDFScannerPopNumber(scanner, &y),
+                      CGPDFScannerPopNumber(scanner, &x) else { return }
+                let st = Unmanaged<TrangThaiQuetKhungPDF>.fromOpaque(info).takeUnretainedValue()
+                let p1 = CGPoint(x: x, y: y).applying(st.ctm)
+                let p2 = CGPoint(x: x + w, y: y).applying(st.ctm)
+                let p3 = CGPoint(x: x + w, y: y + h).applying(st.ctm)
+                let p4 = CGPoint(x: x, y: y + h).applying(st.ctm)
+                st.themDoanCho(tu: p1, den: p2)
+                st.themDoanCho(tu: p2, den: p3)
+                st.themDoanCho(tu: p3, den: p4)
+                st.themDoanCho(tu: p4, den: p1)
+            }
+
+            for op in ["S", "f", "F", "f*", "B", "B*"] {
+                CGPDFOperatorTableSetCallback(table, op) { _, info in
+                    guard let info else { return }
+                    let st = Unmanaged<TrangThaiQuetKhungPDF>.fromOpaque(info).takeUnretainedValue()
+                    st.xacNhanVe(dongKhep: false)
+                }
+            }
+
+            for op in ["s", "b", "b*"] {
+                CGPDFOperatorTableSetCallback(table, op) { _, info in
+                    guard let info else { return }
+                    let st = Unmanaged<TrangThaiQuetKhungPDF>.fromOpaque(info).takeUnretainedValue()
+                    st.xacNhanVe(dongKhep: true)
+                }
+            }
+
+            CGPDFOperatorTableSetCallback(table, "n") { _, info in
+                guard let info else { return }
+                let st = Unmanaged<TrangThaiQuetKhungPDF>.fromOpaque(info).takeUnretainedValue()
+                st.huyDuongDanCho()
+            }
+
+            let stream = CGPDFContentStreamCreateWithPage(cgPage)
+            let info = Unmanaged.passUnretained(state).toOpaque()
+            let scanner = CGPDFScannerCreate(stream, table, info)
+            CGPDFScannerScan(scanner)
+            CGPDFScannerRelease(scanner)
+            CGPDFContentStreamRelease(stream)
+            CGPDFOperatorTableRelease(table)
+
+            let vMerged = gopToaDoGanNhau(state.vLines, saiSo: 1.5).sorted()
+            let hMergedDesc = gopToaDoGanNhau(state.hLines, saiSo: 1.5).sorted(by: >)
+            return (vMerged, hMergedDesc)
+        }
+
+        private static func gopToaDoGanNhau(_ giaTri: [CGFloat], saiSo: CGFloat) -> [CGFloat] {
+            guard !giaTri.isEmpty else { return [] }
+            let daSap = giaTri.sorted()
+            var nhom: [[CGFloat]] = [[daSap[0]]]
+            for v in daSap.dropFirst() {
+                if let cuoi = nhom.last?.last, v - cuoi <= saiSo {
+                    nhom[nhom.count - 1].append(v)
+                } else {
+                    nhom.append([v])
+                }
+            }
+            return nhom.map { g in
+                g.reduce(0, +) / CGFloat(g.count)
+            }
         }
     }
 
@@ -987,7 +1510,7 @@ final class ManHinhThucDon: UIViewController, UITableViewDataSource, UITableView
     @objc private func moMenuTuyChon() {
         let sheet = UIAlertController(title: "Tùy chọn Thực đơn", message: nil, preferredStyle: .actionSheet)
 
-        sheet.addAction(UIAlertAction(title: "📂 Nhập file Thực đơn (.xlsx, .csv)", style: .default) { [weak self] _ in
+        sheet.addAction(UIAlertAction(title: "📂 Nhập file Thực đơn (.pdf, .xlsx, .csv)", style: .default) { [weak self] _ in
             self?.bamChonTepThucDon()
         })
 
@@ -1035,7 +1558,7 @@ final class ManHinhThucDon: UIViewController, UITableViewDataSource, UITableView
             noiDung = """
             • Ca ngày: bữa trưa gồm món cải thiện, Thực đơn 1 (món chính + món phụ), Thực đơn 2 (món chính + món phụ); bữa chiều chỉ có 1 thực đơn.
             • Ca đêm: lấy món ăn đêm ngày vào ca và món ăn sáng của ngày kế tiếp.
-            • Hỗ trợ nhập file .xlsx hoặc .csv có tên bất kỳ.
+            • Hỗ trợ nhập file .pdf (bảng thực đơn Hòa Phát), .xlsx hoặc .csv có tên bất kỳ.
             """
         } else {
             noiDung = qt.map { "• \($0.noiDung): \($0.quyTac)" }.joined(separator: "\n\n")
