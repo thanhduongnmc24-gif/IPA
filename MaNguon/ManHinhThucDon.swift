@@ -78,12 +78,6 @@ final class BoDocTapTinThucDon {
 
     private enum BoDocPDFThucDonHoaPhat {
 
-        private struct KyTuPDF {
-            let index: Int
-            let codeUnit: unichar
-            let rect: CGRect
-        }
-
         private struct ThucDonNgayTho {
             let ngay: Int
             let thang: Int
@@ -275,104 +269,95 @@ final class BoDocTapTinThucDon {
             // và 4 + 4*N đường dọc (3 cột nhãn trái + N ngày * 4 cột con)
             guard hLinesDesc.count >= 21, vLines.count >= 8 else { return [] }
 
-            // Lấy đúng 21 đường ngang tạo thành 20 hàng bảng chính (từ trên xuống dưới theo tọa độ PDF y giảm dần)
-            let hRows: [CGFloat]
-            if hLinesDesc.count == 21 {
-                hRows = hLinesDesc
-            } else {
-                hRows = Array(hLinesDesc.prefix(21))
-            }
-
-            // Số cột ngày N = (vLines.count - 4) / 4
-            let soNgay = (vLines.count - 4) / 4
-            guard soNgay >= 1 else { return [] }
-
-            guard let rawText = page.string, !rawText.isEmpty else { return [] }
-            let nsText = rawText as NSString
-            var tatCaKyTu: [KyTuPDF] = []
-            tatCaKyTu.reserveCapacity(nsText.length)
-
-            for i in 0..<nsText.length {
-                let cu = nsText.character(at: i)
-                if cu == 0x20 || cu == 0x0A || cu == 0x0D || cu == 0x09 { continue }
-                let rect = page.characterBounds(at: i)
-                if rect.isNull || rect.isEmpty || (rect.width <= 0 && rect.height <= 0) { continue }
-                tatCaKyTu.append(KyTuPDF(index: i, codeUnit: cu, rect: rect))
-            }
-
-            guard !tatCaKyTu.isEmpty else { return [] }
-
             func docO(x0: CGFloat, x1: CGFloat, yTop: CGFloat, yBottom: CGFloat) -> String {
-                let loY = min(yTop, yBottom)
-                let hiY = max(yTop, yBottom)
                 let loX = min(x0, x1)
                 let hiX = max(x0, x1)
+                let loY = min(yTop, yBottom)
+                let hiY = max(yTop, yBottom)
+                let w = hiX - loX
+                let h = hiY - loY
+                guard w > 2, h > 2 else { return "" }
 
-                let kyTuTrongO = tatCaKyTu.filter { kt in
-                    let cx = kt.rect.midX
-                    let cy = kt.rect.midY
-                    return cx >= loX && cx <= hiX && cy >= loY && cy <= hiY
-                }
-                guard !kyTuTrongO.isEmpty else { return "" }
+                let insetX = min(1.2, w * 0.08)
+                let insetY = min(1.0, h * 0.12)
+                let rect = CGRect(
+                    x: loX + insetX,
+                    y: loY + insetY,
+                    width: max(1, w - insetX * 2),
+                    height: max(1, h - insetY * 2)
+                )
 
-                // Nhóm theo dòng (PDF y giảm dần từ trên xuống dưới)
-                let daSap = kyTuTrongO.sorted { a, b in
-                    if abs(a.rect.midY - b.rect.midY) > 2.8 {
-                        return a.rect.midY > b.rect.midY
+                guard let selection = page.selection(for: rect) else { return "" }
+
+                let dongSelections = selection.selectionsByLine()
+                let rawText: String
+                if !dongSelections.isEmpty {
+                    let hopLe = dongSelections.filter { lineSel in
+                        let b = lineSel.bounds(for: page)
+                        guard !b.isNull, !b.isEmpty else { return true }
+                        return b.midX >= loX - 2.0 && b.midX <= hiX + 2.0 &&
+                               b.midY >= loY - 2.0 && b.midY <= hiY + 2.0
                     }
-                    return a.rect.minX < b.rect.minX
-                }
-
-                var cacDong: [[KyTuPDF]] = []
-                for kt in daSap {
-                    if let dongCuoi = cacDong.last,
-                       let dau = dongCuoi.first,
-                       abs(kt.rect.midY - dau.rect.midY) <= 2.8 {
-                        cacDong[cacDong.count - 1].append(kt)
-                    } else {
-                        cacDong.append([kt])
-                    }
-                }
-
-                var ketQuaDong: [String] = []
-                for dong in cacDong {
-                    let sapX = dong.sorted { $0.rect.minX < $1.rect.minX }
-                    var units: [unichar] = []
-                    units.reserveCapacity(sapX.count + 8)
-                    for (k, kt) in sapX.enumerated() {
-                        if k > 0 {
-                            let prev = sapX[k - 1]
-                            let gap = kt.rect.minX - prev.rect.maxX
-                            var coKhoangTrangGoc = false
-                            if kt.index > prev.index + 1 && prev.index + 1 < nsText.length {
-                                let midChar = nsText.character(at: prev.index + 1)
-                                coKhoangTrangGoc = (midChar == 0x20 || midChar == 0x09)
-                            }
-                            if gap > 0.75 || (coKhoangTrangGoc && gap > 0.2) {
-                                units.append(0x20)
-                            }
+                    let nguon = hopLe.isEmpty ? dongSelections : hopLe
+                    let daSap = nguon.sorted { a, b in
+                        let ba = a.bounds(for: page)
+                        let bb = b.bounds(for: page)
+                        if abs(ba.midY - bb.midY) > 2.0 {
+                            return ba.midY > bb.midY
                         }
-                        units.append(kt.codeUnit)
+                        return ba.minX < bb.minX
                     }
-                    let chuoi = String(utf16CodeUnits: units, count: units.count)
-                        .precomposedStringWithCanonicalMapping
-                        .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
-                        .trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !chuoi.isEmpty {
-                        ketQuaDong.append(chuoi)
-                    }
+                    rawText = daSap
+                        .compactMap { $0.string?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        .filter { !$0.isEmpty }
+                        .joined(separator: " ")
+                } else {
+                    rawText = selection.string ?? ""
                 }
 
-                return ketQuaDong
-                    .joined(separator: " ")
+                return rawText
+                    .precomposedStringWithCanonicalMapping
+                    .replacingOccurrences(of: "\r\n", with: " ")
+                    .replacingOccurrences(of: "\n", with: " ")
+                    .replacingOccurrences(of: "\r", with: " ")
                     .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
                     .trimmingCharacters(in: .whitespacesAndNewlines)
             }
 
+            // Tự định vị đúng hàng bắt đầu của bảng (trường hợp có thêm đường kẻ tiêu đề)
+            var startH = 0
+            if hLinesDesc.count > 21 {
+                let testX0 = vLines[min(3, vLines.count - 1)]
+                let testX1 = vLines[min(7, vLines.count - 1)]
+                for idx in 0...(hLinesDesc.count - 21) {
+                    let mau = docO(x0: testX0, x1: testX1, yTop: hLinesDesc[idx], yBottom: hLinesDesc[idx + 1])
+                    if tachNgayThang(tu: mau) != nil {
+                        startH = idx
+                        break
+                    }
+                }
+            }
+            let hRows = Array(hLinesDesc[startH..<(startH + 21)])
+
+            // Tự định vị cột bắt đầu của ngày đầu tiên ("Tên món")
+            var startV = 3
+            for idx in 0..<min(6, vLines.count - 4) {
+                let mau = BoDocTapTinThucDon.boDau(
+                    docO(x0: vLines[idx], x1: vLines[idx + 1], yTop: hRows[1], yBottom: hRows[2])
+                ).lowercased()
+                if mau.contains("ten") && mau.contains("mon") {
+                    startV = idx
+                    break
+                }
+            }
+
+            let soNgay = (vLines.count - 1 - startV) / 4
+            guard soNgay >= 1 else { return [] }
+
             var ketQua: [ThucDonNgayTho] = []
 
             for d in 0..<soNgay {
-                let colStart = 3 + d * 4
+                let colStart = startV + d * 4
                 guard colStart + 4 < vLines.count else { break }
 
                 let tmX0 = vLines[colStart]
